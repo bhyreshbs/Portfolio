@@ -50,3 +50,7 @@ next-env.d.ts
 /assets-src/_root/
 *.blend1
 finish-setup.ps1
+
+# vite
+/dist/
+/dist-ssr/

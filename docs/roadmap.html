@@ -23,26 +23,26 @@
 </head>
 <body>
 <h1>Workbench: GLB wiring roadmap</h1>
-<div class="sub">Replace the code-built objects in <code>components/workbench/objects.tsx</code> with the Blender GLBs in <code>public/</code>. One part at a time, stop for review after each. Updated 2026-11-24.</div>
+<div class="sub">Replace the code-built objects in <code>src/components/workbench/objects.tsx</code> with the Blender GLBs in <code>public/</code>. One part at a time, stop for review after each. Updated 2026-11-24.</div>
 
 <div class="start">
   <h2>Start here next session</h2>
-  <b>Current:</b> the v2 rework from <code>fix.md</code> has started on branch <code>workbench-v2</code> (rollback tag <code>legacy-workbench</code> = commit 6a41dc4). V0, baseline and guardrails, is done and awaiting review. <b>Next:</b> V2, the loading gate and per-frame hygiene. W8 and W9 below are folded into the v2 phases (V5 camera, V4 lighting). After each part: mark it here, add an entry to <code>CHANGELOG-V2.md</code>, regenerate <code>docs/Roadmap.pdf</code> (Edge headless <code>--print-to-pdf</code>), and stop.
+  <b>Current:</b> the v2 rework from <code>fix.md</code> has started on branch <code>workbench-v2</code> (rollback tag <code>legacy-workbench</code> = commit 6a41dc4). V0 (baseline and guardrails) and V1 (Vite stack) are built and awaiting review; the site now runs on Vite 8, not Next.js, with code in <code>src/</code>. <b>Next:</b> V2, the loading gate and per-frame hygiene. W8 and W9 below are folded into the v2 phases (V5 camera, V4 lighting). After each part: mark it here, add an entry to <code>CHANGELOG-V2.md</code>, regenerate <code>docs/Roadmap.pdf</code> (Edge headless <code>--print-to-pdf</code>), and stop.
 </div>
 
-<h2 class="sec">v2 rework (fix.md), in the agreed order</h2>
+<h2 class="sec">v2 rework (fix.md), in working order</h2>
 
 <div class="part doing"><h3>V0. Baseline and guardrails <span class="tag">Built, awaiting review</span></h3>
 <p>Production baseline (static export) in <code>audit/baseline.json</code> for Chrome on the RTX 3050 and Chromium on the Iris Xe, plus a still per camera stop in <code>audit/stills/before/</code>. Renderer exposed as <code>window.__gl</code> in dev or with <code>?perf</code>. <code>perf-budget.json</code> holds the acceptance numbers; <code>npm run check:assets</code> enforces the asset budgets on <code>public/models/v2</code> (run <code>-- public</code> to see the old assets fail: 18 violations). Measurement harness kept in <code>audit/harness/</code>.</p></div>
+
+<div class="part doing"><h3>V1. Vite stack (Vite, ScrollTrigger, Zustand) <span class="tag">Built, awaiting review</span></h3>
+<p>Vite 8.3 + React 19.2 + R3F + drei, GSAP ScrollTrigger driven by Lenis, one Zustand store (<code>src/state/sceneStore.ts</code>), oxlint, TypeScript 7. The page is prerendered at build time and hydrated, so crawlers still get the text. Deprecated Vite 8 / Rolldown options avoided (<code>rolldownOptions</code>, <code>codeSplitting</code>). Checks: 0 errors and 0 warnings in build, lint, types and the browser console on both GPUs; FPS equal to the Next build in alternating runs; stills identical on the Iris Xe, and on the RTX up to cursor parallax (camera exactly on the poses with the cursor centred). Details in <code>CHANGELOG-V2.md</code>.</p></div>
 
 <div class="part"><h3>V2. Loading gate, per-frame hygiene, quick wins <span class="tag">Next</span></h3>
 <p>Preloader waits for assets and <code>compileAsync</code> (min 600 ms, max 8 s); frame monitor starts after ready; no allocation in <code>useFrame</code>; hunt the long frames; clean-up of dead textures and the polaroid's embedded photo.</p></div>
 
 <div class="part"><h3>V3. Blender bake pilot: desk and monitor <span class="tag">To do</span></h3>
 <p>Bake HIGH onto LOW for the desk and monitor (dark theme), load with <code>MeshBasicMaterial</code>, compare at the same pose. Needs sign-off on the look before baking everything.</p></div>
-
-<div class="part"><h3>V1. Vite stack (Vite, ScrollTrigger, Zustand) <span class="tag">After pilot sign-off</span></h3>
-<p>No API routes to move (chat RAG runs in the browser). Next pieces to replace: <code>next/font</code> (4 fonts), one <code>next/link</code>, one <code>next/dynamic</code>, the <code>metadata</code> export, <code>app/icon.png</code>.</p></div>
 
 <div class="part"><h3>V3b-V8. Full bake, baked renderer, camera shots, monitor projects, hitboxes and tablet, verification <span class="tag">To do</span></h3>
 <p>fix.md phases 3 (rest), 4, 5, 6, 7 and 8.</p></div>

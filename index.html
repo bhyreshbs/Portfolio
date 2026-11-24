@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-tier="full" class="h-full antialiased">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover lets the page extend under phone notches; the navbar and chat button
+         then offset themselves with env(safe-area-inset-*) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#161513" />
+    <title>Bhyresh BS | AI &amp; ML Engineer</title>
+    <meta name="description" content="Portfolio of Bhyresh BS - AI &amp; Machine Learning Engineer" />
+    <link rel="icon" href="/media/logo.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bhyresh BS" />
+    <meta property="og:title" content="Bhyresh BS | AI &amp; ML Engineer" />
+    <meta property="og:description" content="Portfolio of Bhyresh BS - AI &amp; Machine Learning Engineer" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Bhyresh BS | AI &amp; ML Engineer" />
+    <meta name="twitter:description" content="Portfolio of Bhyresh BS - AI &amp; Machine Learning Engineer" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Bhyresh BS",
+        "jobTitle": "AI & ML Engineer",
+        "description": "AI and machine learning engineer building machine learning systems and the software around them.",
+        "sameAs": ["https://github.com/bhyreshbs", "https://www.linkedin.com/in/bhyresh-bs-1a1000380/"]
+      }
+    </script>
+
+    <!-- Theme before first paint (replaces next-themes' injected script; same "theme" key) -->
+    <script>
+      (function () {
+        var t = "dark";
+        try {
+          var s = localStorage.getItem("theme");
+          if (s === "light" || s === "dark") t = s;
+        } catch (e) {}
+        var r = document.documentElement;
+        r.classList.add(t);
+        r.style.colorScheme = t;
+      })();
+    </script>
+  </head>
+  <body class="font-sans min-h-full flex flex-col">
+    <div id="root" class="contents"><!--app-html--></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
