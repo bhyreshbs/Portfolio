@@ -20,10 +20,21 @@ const config: Config = {
         white: "rgb(var(--fg) / <alpha-value>)",
         black: "rgb(var(--shade) / <alpha-value>)",
         canvas: "rgb(var(--bg) / <alpha-value>)",
+        // Semantic roles (prefer these over white/xx in new code)
+        ink: {
+          DEFAULT: "rgb(var(--fg) / <alpha-value>)",
+          2: "rgb(var(--fg-2) / <alpha-value>)",
+          3: "rgb(var(--fg-3) / <alpha-value>)",
+        },
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        raised: "rgb(var(--raised) / <alpha-value>)",
+        accent: "rgb(var(--accent) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["var(--font-geist-sans)", "sans-serif"],
         mono: ["var(--font-geist-mono)", "monospace"],
+        // Display serif: the hero name and the logo mark only
+        display: ["var(--font-display)", "Georgia", "serif"],
       },
     },
   },

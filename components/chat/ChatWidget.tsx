@@ -173,7 +173,7 @@ export default function ChatWidget() {
             exit={{ opacity: 0, scale: 0.9, y: 16 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
             style={{ transformOrigin: "bottom right" }}
-            className="fixed bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+4.25rem)] right-4 z-[95] flex h-[min(36rem,calc(100dvh-8.5rem))] max-sm:max-h-[calc(100dvh-8.5rem)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-white/15 bg-canvas/85 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:right-6"
+            className="fixed bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+4.25rem)] right-4 z-[95] flex h-[min(36rem,calc(100dvh-8.5rem))] max-sm:max-h-[calc(100dvh-8.5rem)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-white/15 bg-canvas shadow-[0_30px_80px_-20px_rgba(0,0,0,0.55)] sm:right-6"
           >
             {/* Header */}
             <header className="relative flex items-center gap-3 border-b border-white/10 px-5 py-4">
@@ -344,13 +344,14 @@ export default function ChatWidget() {
             <motion.button
               type="button"
               onClick={() => setChatOpen(true)}
-              initial={{ opacity: 0, x: 20, scale: 0.9 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 20, scale: 0.9 }}
-              transition={{ type: "spring", stiffness: 300, damping: 24 }}
-              className="absolute bottom-3 right-[4.5rem] hidden whitespace-nowrap rounded-2xl sm:block rounded-br-sm border border-white/15 bg-canvas/90 px-4 py-2.5 text-sm text-white shadow-lg backdrop-blur-xl outline-none"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              // sits above the button so it never runs into the scene rail
+              className="absolute bottom-[4.25rem] right-0 hidden whitespace-nowrap rounded-[12px] border border-ink/10 bg-canvas px-4 py-2.5 text-sm text-ink shadow-[0_8px_24px_rgb(var(--shadow)/0.25)] sm:block"
             >
-              Ask me about the portfolio ✨
+              Ask me about the portfolio
             </motion.button>
           )}
         </AnimatePresence>

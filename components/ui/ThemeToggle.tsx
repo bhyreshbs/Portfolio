@@ -1,50 +1,31 @@
 "use client";
 
-import { forwardRef, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
-/**
- * Sun/moon button. The parent owns the actual theme change (so it can choreograph the
- * transition); this only shows the right icon and reports clicks.
- * Renders a same-size placeholder until mounted (no layout shift, no hydration mismatch).
- */
-const ThemeToggle = forwardRef<HTMLButtonElement, { onToggle: () => void }>(function ThemeToggle(
-  { onToggle },
-  ref
-) {
-  const { resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+const noSubscribe = () => () => {};
 
-  const isDark = resolvedTheme !== "light";
+/**
+ * Sun/moon icon button. The parent owns the theme change; this shows the right icon and
+ * reports clicks. Renders a same-size placeholder until mounted (no hydration mismatch).
+ */
+export default function ThemeToggle({ onToggle }: { onToggle: () => void }) {
+  const { resolvedTheme } = useTheme();
+  // false on the server and the first client render, true after hydration
+  const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
+
+  const isDark = resolvedTheme === "dark";
   const label = !mounted ? "Toggle theme" : isDark ? "Switch to light theme" : "Switch to dark theme";
 
   return (
     <button
-      ref={ref}
       type="button"
       aria-label={label}
       onClick={onToggle}
-      className="relative flex h-9 w-9 items-center justify-center rounded-full max-[380px]:h-8 max-[380px]:w-8 text-white/70 outline-none transition-colors hover:bg-white/10 hover:text-white"
+      className="flex h-9 w-9 items-center justify-center rounded-[8px] text-ink-2 transition-colors duration-200 hover:bg-ink/[0.06] hover:text-ink"
     >
-      {mounted && (
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={isDark ? "moon" : "sun"}
-            initial={{ rotate: -180, scale: 0.3, opacity: 0 }}
-            animate={{ rotate: 0, scale: 1, opacity: 1 }}
-            exit={{ rotate: 180, scale: 0.3, opacity: 0 }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            className="flex"
-          >
-            {isDark ? <Moon size={18} /> : <Sun size={18} />}
-          </motion.span>
-        </AnimatePresence>
-      )}
+      {mounted && (isDark ? <Moon size={18} strokeWidth={1.75} /> : <Sun size={18} strokeWidth={1.75} />)}
     </button>
   );
-});
-
-export default ThemeToggle;
+}

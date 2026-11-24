@@ -6,7 +6,7 @@
  *   answer step for an LLM later, keep `retrieve()` and send its chunks as context.
  */
 
-import { PROJECTS } from "@/components/projects/ProjectsSection";
+import { PROJECTS } from "@/lib/content";
 
 export interface Source {
   title: string;

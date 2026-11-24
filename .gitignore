@@ -43,3 +43,10 @@ next-env.d.ts
 # scratch
 /scratch/
 
+
+# source assets: renders and Blender autosaves are regenerable; scratch work stays local
+/scratch/
+/assets-src/renders/
+/assets-src/_root/
+*.blend1
+finish-setup.ps1
