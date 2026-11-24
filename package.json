@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check:assets": "node scripts/check-assets.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -27,11 +28,14 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
     "autoprefixer": "^10.5.4",
+    "draco3dgltf": "^1.5.9",
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
     "postcss": "^8.5.23",

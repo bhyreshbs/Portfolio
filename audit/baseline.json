@@ -1,0 +1,152 @@
+{
+  "capturedAt": "2026-11-24T01:56:14.697Z",
+  "build": "next build (output: export), served statically",
+  "commit": "6a41dc4 (legacy-workbench)",
+  "viewport": "1536x864 CSS @ devicePixelRatio 1.25, headed",
+  "runs": [
+    {
+      "label": "chrome-rtx",
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 4GB Laptop GPU (0x000025AB) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "tier": "full",
+      "pixelRatio": 1.5,
+      "drawingBuffer": [
+        2281,
+        1296
+      ],
+      "loadMs": 3712,
+      "rendererInfo": {
+        "memory": {
+          "geometries": 138,
+          "textures": 19
+        },
+        "programs": 33,
+        "oneFrame": {
+          "calls": 390,
+          "triangles": 1122879
+        }
+      },
+      "scroll": {
+        "scrolledPx": 4429,
+        "scrollHeight": 5594,
+        "frames": 641,
+        "seconds": 10.75,
+        "avgFps": 59.6,
+        "p50ms": 16.7,
+        "p95ms": 16.9,
+        "p99ms": 17,
+        "maxMs": 66.5,
+        "framesOver20ms": 2,
+        "framesOver33ms": 1,
+        "framesWithRender": 626,
+        "avgDrawCallsPerRenderedFrame": 198,
+        "maxDrawCallsPerFrame": 390,
+        "avgTrianglesPerRenderedFrame": 574723,
+        "maxTrianglesPerFrame": 1122879,
+        "avgRenderCallsPerRenderedFrame": 1.11
+      },
+      "gpuMsPerFrame": {
+        "full": 3,
+        "pixelRatio1": 1.8,
+        "noShadowRedraw": 2.05,
+        "noTransmission": 2.48
+      },
+      "scene": {
+        "meshes": 133,
+        "triangles": 374796,
+        "lights": {
+          "AmbientLight": 1,
+          "DirectionalLight": 1,
+          "RectAreaLight": 1,
+          "SpotLight": 1,
+          "PointLight": 2
+        },
+        "shadowLights": [
+          "SpotLight 2048x2048"
+        ],
+        "shadowCasters": 125,
+        "materialTypes": {
+          "MeshPhysicalMaterial": 14,
+          "MeshStandardMaterial": 110,
+          "MeshBasicMaterial": 3
+        },
+        "transmission": [
+          "ABXY_Button"
+        ],
+        "doubleSided": 118
+      },
+      "console": []
+    },
+    {
+      "label": "chromium-irisxe",
+      "gpu": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "tier": "mid",
+      "pixelRatio": 1.25,
+      "drawingBuffer": [
+        1901,
+        1080
+      ],
+      "loadMs": 3465,
+      "rendererInfo": {
+        "memory": {
+          "geometries": 137,
+          "textures": 17
+        },
+        "programs": 31,
+        "oneFrame": {
+          "calls": 390,
+          "triangles": 1122879
+        }
+      },
+      "scroll": {
+        "scrolledPx": 4427,
+        "scrollHeight": 5594,
+        "frames": 633,
+        "seconds": 11,
+        "avgFps": 57.5,
+        "p50ms": 16.7,
+        "p95ms": 17.2,
+        "p99ms": 33.4,
+        "maxMs": 49.8,
+        "framesOver20ms": 26,
+        "framesOver33ms": 5,
+        "framesWithRender": 633,
+        "avgDrawCallsPerRenderedFrame": 202,
+        "maxDrawCallsPerFrame": 390,
+        "avgTrianglesPerRenderedFrame": 585764,
+        "maxTrianglesPerFrame": 1122879,
+        "avgRenderCallsPerRenderedFrame": 1
+      },
+      "gpuMsPerFrame": {
+        "full": 7.69,
+        "pixelRatio1": 5.58,
+        "noShadowRedraw": 6.09,
+        "noTransmission": 7.29
+      },
+      "scene": {
+        "meshes": 133,
+        "triangles": 374796,
+        "lights": {
+          "AmbientLight": 1,
+          "DirectionalLight": 1,
+          "RectAreaLight": 1,
+          "SpotLight": 1,
+          "PointLight": 2
+        },
+        "shadowLights": [
+          "SpotLight 1024x1024"
+        ],
+        "shadowCasters": 125,
+        "materialTypes": {
+          "MeshPhysicalMaterial": 14,
+          "MeshStandardMaterial": 110,
+          "MeshBasicMaterial": 3
+        },
+        "transmission": [
+          "ABXY_Button"
+        ],
+        "doubleSided": 118
+      },
+      "console": []
+    }
+  ]
+}

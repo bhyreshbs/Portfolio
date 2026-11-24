@@ -461,6 +461,9 @@ export default function WorkbenchScene({
       // base) stair-step and shimmer. Rendering is on demand, so its cost is only paid in motion.
       gl={{ antialias: true, powerPreference: "high-performance" }}
       onCreated={({ gl }) => {
+        // Measurement hook (fix.md 0.3): the renderer on window.__gl in dev, or in production with ?perf
+        if (process.env.NODE_ENV !== "production" || window.location.search.includes("perf"))
+          (window as unknown as { __gl?: THREE.WebGLRenderer }).__gl = gl;
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = light ? 1.0 : 1.05;
       }}

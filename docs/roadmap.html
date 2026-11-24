@@ -23,14 +23,31 @@
 </head>
 <body>
 <h1>Workbench: GLB wiring roadmap</h1>
-<div class="sub">Replace the code-built objects in <code>components/workbench/objects.tsx</code> with the Blender GLBs in <code>public/</code>. One part at a time, stop for review after each. Updated 2026-11-23.</div>
+<div class="sub">Replace the code-built objects in <code>components/workbench/objects.tsx</code> with the Blender GLBs in <code>public/</code>. One part at a time, stop for review after each. Updated 2026-11-24.</div>
 
 <div class="start">
   <h2>Start here next session</h2>
-  <b>Current:</b> W2 to W7 are built and waiting for review: every object on the desk is now a Blender GLB. <b>Next:</b> the benchmark run (plugged in, Chrome on the RTX 3050), then W8, layout and camera poses. After each part: mark it here, regenerate <code>docs/Roadmap.pdf</code> (Edge headless <code>--print-to-pdf</code>), and stop.
+  <b>Current:</b> the v2 rework from <code>fix.md</code> has started on branch <code>workbench-v2</code> (rollback tag <code>legacy-workbench</code> = commit 6a41dc4). V0, baseline and guardrails, is done and awaiting review. <b>Next:</b> V2, the loading gate and per-frame hygiene. W8 and W9 below are folded into the v2 phases (V5 camera, V4 lighting). After each part: mark it here, add an entry to <code>CHANGELOG-V2.md</code>, regenerate <code>docs/Roadmap.pdf</code> (Edge headless <code>--print-to-pdf</code>), and stop.
 </div>
 
-<h2 class="sec">Parts</h2>
+<h2 class="sec">v2 rework (fix.md), in the agreed order</h2>
+
+<div class="part doing"><h3>V0. Baseline and guardrails <span class="tag">Built, awaiting review</span></h3>
+<p>Production baseline (static export) in <code>audit/baseline.json</code> for Chrome on the RTX 3050 and Chromium on the Iris Xe, plus a still per camera stop in <code>audit/stills/before/</code>. Renderer exposed as <code>window.__gl</code> in dev or with <code>?perf</code>. <code>perf-budget.json</code> holds the acceptance numbers; <code>npm run check:assets</code> enforces the asset budgets on <code>public/models/v2</code> (run <code>-- public</code> to see the old assets fail: 18 violations). Measurement harness kept in <code>audit/harness/</code>.</p></div>
+
+<div class="part"><h3>V2. Loading gate, per-frame hygiene, quick wins <span class="tag">Next</span></h3>
+<p>Preloader waits for assets and <code>compileAsync</code> (min 600 ms, max 8 s); frame monitor starts after ready; no allocation in <code>useFrame</code>; hunt the long frames; clean-up of dead textures and the polaroid's embedded photo.</p></div>
+
+<div class="part"><h3>V3. Blender bake pilot: desk and monitor <span class="tag">To do</span></h3>
+<p>Bake HIGH onto LOW for the desk and monitor (dark theme), load with <code>MeshBasicMaterial</code>, compare at the same pose. Needs sign-off on the look before baking everything.</p></div>
+
+<div class="part"><h3>V1. Vite stack (Vite, ScrollTrigger, Zustand) <span class="tag">After pilot sign-off</span></h3>
+<p>No API routes to move (chat RAG runs in the browser). Next pieces to replace: <code>next/font</code> (4 fonts), one <code>next/link</code>, one <code>next/dynamic</code>, the <code>metadata</code> export, <code>app/icon.png</code>.</p></div>
+
+<div class="part"><h3>V3b-V8. Full bake, baked renderer, camera shots, monitor projects, hitboxes and tablet, verification <span class="tag">To do</span></h3>
+<p>fix.md phases 3 (rest), 4, 5, 6, 7 and 8.</p></div>
+
+<h2 class="sec">v1 parts (GLB wiring)</h2>
 
 <div class="part done"><h3>W1. GLB loader and desk <span class="tag">Done</span></h3>
 <p>Shared <code>GlbModel</code> helper (<code>models.tsx</code>), Draco decoder served from <code>/draco/</code>, shadow flags, preload. <code>desk.glb</code> replaces the box desk; the wall plane stays. Placed at 1.5x scale, centre (0.95, -1.133, -0.15): top surface is 0.755 m in the GLB, not 0.726. Checked with screenshots at every stop, wide and phone. Note for W9: the oak top reads almost white under the light bar.</p></div>
@@ -59,12 +76,13 @@
 <div class="part"><h3>W9. Lighting and performance <span class="tag">To do</span></h3>
 <p>Done ahead: at-rest anti-aliasing on the high tier (<code>RestAntialias</code> in <code>Scene.tsx</code>): once still, 32 Halton-jittered samples are averaged (~0.5 s, then idle), drawn through a screen-equivalent target so colours match a direct render; animations bump <code>utils/sceneDirty</code> to restart it. DLAA/DLSS are not reachable from WebGL. Dev switch <code>?aa=0</code> for comparisons. Still to do: cap draw calls and texture sizes per tier, check low-tier still frame, confirm on-demand rendering still idles, test light and dark themes.</p></div>
 
-<div class="part"><h3>W10. Clean-up and commit <span class="tag">To do</span></h3>
-<p>Remove dead code in <code>objects.tsx</code>, ignore <code>*.blend1</code>, move stray root files, run lint and build, commit.</p></div>
+<div class="part doing"><h3>W10. Clean-up and commit <span class="tag">Mostly done</span></h3>
+<p>Done 2026-11-24: <code>*.blend1</code> ignored, stray root files and every <code>.blend</code> moved out of <code>public/</code> (they were being deployed) into <code>assets-src/blender/</code>, unused 4K/3200 px renders into <code>assets-src/renders/</code> (ignored), build passes, committed as 6a41dc4. Dead code removal moves to V2.</p></div>
 
 <h2 class="sec">Asset inventory</h2>
 <table>
 <tr><th>GLB</th><th>Size</th><th>Draco</th><th>Origin / size note</th></tr>
+<tr><td colspan="4"><i>Blender sources for every GLB are now in <code>assets-src/blender/&lt;object&gt;/</code>, not <code>public/</code>.</i></td></tr>
 <tr><td>desk/desk.glb</td><td>21 KB</td><td>yes</td><td>floor at y=0, 1.4 x 0.6 m, top at 0.726 m</td></tr>
 <tr><td>monitor/lenovo-monitor.glb</td><td>317 KB</td><td>yes</td><td>centred, 0.49 x 0.30 m, BenQ bar included</td></tr>
 <tr><td>monitor/penstand.glb</td><td>53 KB</td><td>yes</td><td>base at y=0, 0.18 m tall</td></tr>

@@ -1,0 +1,40 @@
+{
+  "$comment": "Acceptance numbers from fix.md section 1. scripts/check-assets.mjs enforces the 'assets' block; the rest is checked by the Playwright measurement (audit/).",
+  "frame": {
+    "maxDrawCalls": 30,
+    "aimDrawCalls": 15,
+    "maxTriangles": 300000,
+    "aimTriangles": 150000,
+    "maxLights": 0,
+    "maxShadowCasters": 0,
+    "allowedMaterials": ["MeshBasicMaterial", "ShaderMaterial"]
+  },
+  "gpuMsPerFrame": { "rtx3050": 3, "irisXe": 6 },
+  "scroll": {
+    "rtx3050": { "maxP95Ms": 16.8, "maxFramesOver33ms": 0 },
+    "irisXe": { "maxP95Ms": 20 },
+    "cpuThrottle4x": { "maxP95Ms": 33 }
+  },
+  "maxConsoleErrorsAndWarnings": 0,
+  "assets": {
+    "maxGlbBytes": 3145728,
+    "aimGlbBytes": 1048576,
+    "maxTexturePx": 2048,
+    "mobileTexturePx": 1024,
+    "maxSceneTriangles": 300000,
+    "maxSceneMeshes": 12,
+    "maxSceneMaterials": 6,
+    "forbiddenMaterialExtensions": [
+      "KHR_materials_clearcoat",
+      "KHR_materials_sheen",
+      "KHR_materials_transmission",
+      "KHR_materials_volume",
+      "KHR_materials_anisotropy",
+      "KHR_materials_specular",
+      "KHR_materials_ior",
+      "KHR_materials_iridescence",
+      "KHR_materials_dispersion",
+      "KHR_materials_diffuse_transmission"
+    ]
+  }
+}
