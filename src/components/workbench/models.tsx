@@ -53,6 +53,30 @@ function mergeStatic(root: THREE.Object3D, keep: ReadonlySet<string>) {
   }
 }
 
+const TEXTURE_SLOTS = ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"] as const;
+
+/**
+ * Runtime fixes on the Blender materials (interim, until the baked materials of fix.md
+ * Phase 4 replace them):
+ * - F6: no transmission. The controller's ABXY buttons were 45% transmissive, which makes
+ *   three.js draw the whole opaque scene again into a transmission target on every frame
+ *   (~0.8 ms on the RTX, ~1.5 ms on the Iris Xe). They are near-black, glossy and clear-coated,
+ *   so opaque they read the same at desk distance.
+ * - Anisotropic filtering on every texture, for surfaces seen at a slant (three clamps to the
+ *   GPU's maximum).
+ */
+function prepareMaterial(material: THREE.Material) {
+  const m = material as THREE.MeshPhysicalMaterial;
+  if (m.transmission > 0) m.transmission = 0;
+  for (const slot of TEXTURE_SLOTS) {
+    const texture = m[slot];
+    if (texture && texture.anisotropy < 8) {
+      texture.anisotropy = 8;
+      texture.needsUpdate = true;
+    }
+  }
+}
+
 /**
  * A GLB's scene, cloned so it can be placed more than once, static parts merged, shadows on.
  * Use it directly when code needs to reach into the model (find a node, portal content onto it).
@@ -62,33 +86,29 @@ export function useGlb(
   {
     shadows = true,
     keep = [],
-    drop = [],
     pose,
   }: {
     shadows?: boolean;
     keep?: string[];
-    drop?: string[];
     /** Re-poses parts of the fresh clone before merging. Pass a module-level function (stable). */
     pose?: (root: THREE.Object3D) => void;
   } = {},
 ) {
   const { scene } = useGLTF(url);
   const keepKey = keep.join("|");
-  const dropKey = drop.join("|");
   return useMemo(() => {
     const clone = scene.clone(true);
-    // `drop`: nodes the page replaces with its own content (removed before merging)
-    if (dropKey) dropKey.split("|").forEach((n) => clone.getObjectByName(n)?.removeFromParent());
     pose?.(clone);
     mergeStatic(clone, new Set(keepKey ? keepKey.split("|") : []));
     clone.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) {
-        o.castShadow = shadows;
-        o.receiveShadow = shadows;
-      }
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = shadows;
+      mesh.receiveShadow = shadows;
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) prepareMaterial(material);
     });
     return clone;
-  }, [scene, shadows, keepKey, dropKey, pose]);
+  }, [scene, shadows, keepKey, pose]);
 }
 
 /** One GLB as a group. */
@@ -109,7 +129,8 @@ export const MODELS = {
   headphones: "/headphones/headphones.glb",
   keyboard: "/keyboard/keyboard.glb",
   mouse: "/mouse/portronics-mouse.glb",
-  polaroid: "/polaroid/polaroid.glb",
+  // stand only: card and placeholder photo stripped (scripts/assets/strip-polaroid.mjs)
+  polaroid: "/models/v2/polaroid.v1.glb",
   controller: "/controller/kreo-surge-ultra.glb",
   tablet: "/tablet/oneplus-pad-3.glb",
   stylus: "/tablet/oneplus-stylo-2.glb",

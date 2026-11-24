@@ -11,6 +11,7 @@ import {
 } from "framer-motion";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { scrollToStop } from "@/utils/scenePath";
+import { useEntrance } from "@/utils/visited";
 
 const NAME = "Bhyresh BS";
 
@@ -74,18 +75,18 @@ export default function CinematicHero() {
   const s = useSpring(raw, { stiffness: 70, damping: 24, mass: 0.6, restDelta: 0.0005 });
 
   const t = useMotionValue(0);
+  // The text enters once the page is revealed: 0.5 s after the preloader on a first visit,
+  // 0.1 s on later ones (no preloader then)
+  const { show, delay } = useEntrance(0.5, 0.1);
   useEffect(() => {
     if (reduce) {
       t.set(1);
       return;
     }
-    let visited = false;
-    try {
-      visited = !!sessionStorage.getItem("hasVisited");
-    } catch {}
-    const controls = animate(t, 1, { duration: 1.8, delay: visited ? 0.1 : 2.3, ease: "linear" });
+    if (!show) return;
+    const controls = animate(t, 1, { duration: 1.8, delay, ease: "linear" });
     return () => controls.stop();
-  }, [t, reduce]);
+  }, [t, reduce, show, delay]);
 
   const role = useReveal(t, s, [0.05, 0.4], TEXT_EXIT);
   const lede = useReveal(t, s, [0.4, 0.75], TEXT_EXIT);

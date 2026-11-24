@@ -1,0 +1,113 @@
+{
+  "capturedAt": "2026-11-24T02:58:45.184Z",
+  "build": "vite build (Phase 2), vite preview",
+  "note": "gpuMsPerFrame.full forces a shadow-map redraw every frame; since Phase 2 a moving frame costs noShadowRedraw",
+  "runs": {
+    "rtx": {
+      "gpu": "NVIDIA GeForce RTX 3050 4GB Laptop GPU (0x000025AB) Direct3D11 vs_5_0 ps_5_0",
+      "tier": "full",
+      "pixelRatio": 1.5,
+      "oneFrame": {
+        "calls": 136,
+        "triangles": 375360
+      },
+      "scroll": {
+        "scrolledPx": 4466,
+        "scrollHeight": 5594,
+        "frames": 639,
+        "seconds": 10.72,
+        "avgFps": 59.6,
+        "p50ms": 16.7,
+        "p95ms": 16.9,
+        "p99ms": 17.1,
+        "maxMs": 66.7,
+        "framesOver20ms": 2,
+        "framesOver33ms": 1,
+        "framesWithRender": 624,
+        "avgDrawCallsPerRenderedFrame": 133,
+        "maxDrawCallsPerFrame": 257,
+        "avgTrianglesPerRenderedFrame": 379716,
+        "maxTrianglesPerFrame": 748143,
+        "avgRenderCallsPerRenderedFrame": 1.11
+      },
+      "gpuMsPerFrame": {
+        "full": 2.89,
+        "pixelRatio1": 1.45,
+        "noShadowRedraw": 1.89
+      },
+      "scene": {
+        "meshes": 133,
+        "lights": {
+          "AmbientLight": 1,
+          "DirectionalLight": 1,
+          "RectAreaLight": 1,
+          "SpotLight": 1,
+          "PointLight": 2
+        },
+        "shadowLights": [
+          "SpotLight 2048x2048"
+        ],
+        "materialTypes": {
+          "MeshPhysicalMaterial": 14,
+          "MeshStandardMaterial": 110,
+          "MeshBasicMaterial": 3
+        },
+        "transmission": []
+      },
+      "console": []
+    },
+    "irisXe": {
+      "gpu": "Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0",
+      "tier": "mid",
+      "pixelRatio": 1.25,
+      "oneFrame": {
+        "calls": 136,
+        "triangles": 375360
+      },
+      "scroll": {
+        "scrolledPx": 4475,
+        "scrollHeight": 5594,
+        "frames": 585,
+        "seconds": 9.97,
+        "avgFps": 58.7,
+        "p50ms": 16.7,
+        "p95ms": 16.9,
+        "p99ms": 33.3,
+        "maxMs": 50.1,
+        "framesOver20ms": 11,
+        "framesOver33ms": 2,
+        "framesWithRender": 570,
+        "avgDrawCallsPerRenderedFrame": 131,
+        "maxDrawCallsPerFrame": 259,
+        "avgTrianglesPerRenderedFrame": 373227,
+        "maxTrianglesPerFrame": 748219,
+        "avgRenderCallsPerRenderedFrame": 1.12
+      },
+      "gpuMsPerFrame": {
+        "full": 8.57,
+        "pixelRatio1": 5.89,
+        "noShadowRedraw": 6.49
+      },
+      "scene": {
+        "meshes": 133,
+        "lights": {
+          "AmbientLight": 1,
+          "DirectionalLight": 1,
+          "RectAreaLight": 1,
+          "SpotLight": 1,
+          "PointLight": 2
+        },
+        "shadowLights": [
+          "SpotLight 1024x1024"
+        ],
+        "materialTypes": {
+          "MeshPhysicalMaterial": 14,
+          "MeshStandardMaterial": 110,
+          "MeshBasicMaterial": 3
+        },
+        "transmission": []
+      },
+      "console": []
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
 import { setTheme, useScene } from "@/state/sceneStore";
 import { cn } from "@/utils/cn";
-import { useEntranceDelay } from "@/utils/visited";
+import { useEntrance } from "@/utils/visited";
 import { scrollToStop, type StopId } from "@/utils/scenePath";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import SecureImage from "@/components/ui/secure-image/SecureImage";
@@ -30,7 +30,8 @@ const atTop = () => false;
  * then the name, as the hero hands them over on scroll.
  */
 export default function LiquidNav() {
-  const delay = useEntranceDelay();
+  // enters 0.6 s after the reveal on a first visit (0.1 s on later ones)
+  const { show, delay } = useEntrance(0.6, 0.1);
   // Thresholds follow the hero's 80vh pin: the text has left by ~0.1 of a screen, the name by ~0.5
   const pastHero = useSyncExternalStore(subscribeScroll, () => window.scrollY > window.innerHeight * 0.1, atTop);
   const nameIn = useSyncExternalStore(subscribeScroll, () => window.scrollY > window.innerHeight * 0.48, atTop);
@@ -44,7 +45,7 @@ export default function LiquidNav() {
   return (
     <motion.header
       initial={{ y: -8, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
+      animate={show ? { y: 0, opacity: 1 } : { y: -8, opacity: 0 }}
       transition={{ duration: 0.6, ease: EASE, delay }}
       className="fixed inset-x-0 top-0 z-[100] pt-[env(safe-area-inset-top)]"
     >

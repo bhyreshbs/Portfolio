@@ -25,6 +25,9 @@ Deployed on Vercel (`vercel.json`).
 
 ## Testing on a laptop with two GPUs (Windows)
 
-Browsers use the integrated GPU unless Windows is told otherwise: Settings > System > Display > Graphics >
-add the browser > **High performance**. Check which GPU a page got in `chrome://gpu` or `edge://gpu`
-(GL_RENDERER).
+Code cannot pick the GPU: browsers use the integrated one unless Windows is told otherwise.
+Settings > System > Display > Graphics > add `msedge.exe`, `chrome.exe` (and any other browser you test in) >
+**High performance**. On this machine Chrome is already set; Edge is not, so Edge renders on the Intel Iris Xe.
+
+To see which GPU a run used: open the site in dev, or in production with `?perf`; the console logs
+`[workbench] GPU: …` at startup. `chrome://gpu` / `edge://gpu` (GL_RENDERER) shows it too.

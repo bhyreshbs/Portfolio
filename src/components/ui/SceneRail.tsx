@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Image as Polaroid, LampDesk, Mail, Monitor, SquareTerminal, type LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
-import { useEntranceDelay } from "@/utils/visited";
+import { useEntrance } from "@/utils/visited";
 import { pathProgress, scrollToStop, type StopId } from "@/utils/scenePath";
 import { useScene } from "@/state/sceneStore";
 
@@ -22,7 +22,8 @@ const STOPS: { id: StopId; label: string; object: string; Icon: LucideIcon }[] =
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 export default function SceneRail() {
-  const delay = useEntranceDelay(2.6, 0.2);
+  // enters 0.8 s after the reveal on a first visit (0.2 s on later ones)
+  const { show, delay } = useEntrance(0.8, 0.2);
   const [active, setActive] = useState(0);
   const fills = useRef<(HTMLSpanElement | null)[]>([]);
 
@@ -59,7 +60,7 @@ export default function SceneRail() {
     <motion.nav
       aria-label="Scenes"
       initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
+      animate={show ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
       transition={{ duration: 0.6, ease: EASE, delay }}
       className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 z-[90] sm:left-1/2 sm:-translate-x-1/2"
     >

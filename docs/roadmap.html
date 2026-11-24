@@ -27,7 +27,7 @@
 
 <div class="start">
   <h2>Start here next session</h2>
-  <b>Current:</b> the v2 rework from <code>fix.md</code> has started on branch <code>workbench-v2</code> (rollback tag <code>legacy-workbench</code> = commit 6a41dc4). V0 (baseline and guardrails) and V1 (Vite stack) are built and awaiting review; the site now runs on Vite 8, not Next.js, with code in <code>src/</code>. <b>Next:</b> V2, the loading gate and per-frame hygiene. W8 and W9 below are folded into the v2 phases (V5 camera, V4 lighting). After each part: mark it here, add an entry to <code>CHANGELOG-V2.md</code>, regenerate <code>docs/Roadmap.pdf</code> (Edge headless <code>--print-to-pdf</code>), and stop.
+  <b>Current:</b> the v2 rework from <code>fix.md</code> has started on branch <code>workbench-v2</code> (rollback tag <code>legacy-workbench</code> = commit 6a41dc4). V0 (baseline), V1 (Vite stack) and V2 (loading gate and per-frame hygiene) are built and awaiting review; the site runs on Vite 8 with code in <code>src/</code>. <b>Next:</b> V3, the Blender bake pilot on the desk and monitor (needs sign-off on the look). W8 and W9 below are folded into the v2 phases (V5 camera, V4 lighting). After each part: mark it here, add an entry to <code>CHANGELOG-V2.md</code>, regenerate <code>docs/Roadmap.pdf</code> (Edge headless <code>--print-to-pdf</code>), and stop.
 </div>
 
 <h2 class="sec">v2 rework (fix.md), in working order</h2>
@@ -38,8 +38,8 @@
 <div class="part doing"><h3>V1. Vite stack (Vite, ScrollTrigger, Zustand) <span class="tag">Built, awaiting review</span></h3>
 <p>Vite 8.3 + React 19.2 + R3F + drei, GSAP ScrollTrigger driven by Lenis, one Zustand store (<code>src/state/sceneStore.ts</code>), oxlint, TypeScript 7. The page is prerendered at build time and hydrated, so crawlers still get the text. Deprecated Vite 8 / Rolldown options avoided (<code>rolldownOptions</code>, <code>codeSplitting</code>). Checks: 0 errors and 0 warnings in build, lint, types and the browser console on both GPUs; FPS equal to the Next build in alternating runs; stills identical on the Iris Xe, and on the RTX up to cursor parallax (camera exactly on the poses with the cursor centred). Details in <code>CHANGELOG-V2.md</code>.</p></div>
 
-<div class="part"><h3>V2. Loading gate, per-frame hygiene, quick wins <span class="tag">Next</span></h3>
-<p>Preloader waits for assets and <code>compileAsync</code> (min 600 ms, max 8 s); frame monitor starts after ready; no allocation in <code>useFrame</code>; hunt the long frames; clean-up of dead textures and the polaroid's embedded photo.</p></div>
+<div class="part doing"><h3>V2. Loading gate, per-frame hygiene, quick wins <span class="tag">Built, awaiting review</span></h3>
+<p>Nothing is drawn until every model is loaded and every shader compiled; the preloader waits for that (min 600 ms, max 8 s) and the entrances start from the reveal. This removed a 2 s main-thread freeze at load on both GPUs. The frame monitor starts after ready, needs two bad windows to demote and can step back up. No allocation in our frame loops. Quick wins: rest AA on the medium tier, shadow map only when the scene changes, no transmission pass (F9 skipped on purpose). Per moving frame: 390 → 136 draw calls, 1.12 M → 375 k triangles, RTX 3.1 → 1.7 ms, Iris Xe 8.7 → 6.5 ms. Polaroid GLB 175 → 5 KB (first v2 asset). Details in <code>CHANGELOG-V2.md</code>.</p></div>
 
 <div class="part"><h3>V3. Blender bake pilot: desk and monitor <span class="tag">To do</span></h3>
 <p>Bake HIGH onto LOW for the desk and monitor (dark theme), load with <code>MeshBasicMaterial</code>, compare at the same pose. Needs sign-off on the look before baking everything.</p></div>

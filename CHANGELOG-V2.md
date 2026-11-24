@@ -101,3 +101,85 @@ FPS is no worse than baseline. One early Vite run showed an Iris Xe p95 of 32.8 
 - Iris Xe: all five stops pixel-identical (≤ 0.15% of pixels differ, antialiasing noise).
 - RTX 3050: the desk stop is identical. The other four differ by 1.6–5.8%, all along object edges. Cause: cursor parallax. With the cursor at the screen centre (parallax zero), both builds put the camera exactly on the `POSES` values at every stop. With the cursor off-centre, the Vite camera lands exactly where the parallax formula says, while the old build's frame loop sometimes stopped redrawing before the parallax easing finished after a programmatic scroll. That's a few millimetres of camera position; text and layout are identical.
 - A first capture showed every font falling back to Times: the `:root` font variables had not been written (CRLF line endings defeated a scripted insert). Fixed and re-verified (`document.fonts.check` passes; computed families are Geist / Instrument Serif).
+
+## Phase 2: Loading gate, per-frame hygiene, quick wins (2026-11-24)
+
+### 2.4 The "200 ms stall": explained, and the real one fixed
+Chrome performance traces of the production build (`audit/harness/trace.cjs`), load + full wheel scroll, both GPUs:
+- **During scrolling there was no stall.** The longest main-thread task was 6.8 ms (RTX) / 9.2 ms (Iris Xe). The 200 ms in DIAGNOSTIC_REPORT.md was a dev-mode measurement.
+- **At load there was a 2.0 s freeze on both GPUs.** R3F's first frames drew the scene while `compileAsync` was still compiling, so three.js compiled the same shaders synchronously (`GetProgramiv` waits). The preloader animation froze with it. Now nothing is drawn before `ready`, plus one hidden warm-up draw for the shadow-depth shaders that `compileAsync` doesn't cover:
+
+| Long tasks at load (> 50 ms) | Before | After |
+|---|---|---|
+| RTX 3050 | 2,035 + 588 + 195 ms | 606 + 335 + 135 + 77 ms, **all before `ready`** |
+| Iris Xe | 2,014 + 197 + 82 ms | 331 + 154 + 58 ms, **all before `ready`** |
+| During the preloader's exit (> 16.7 ms) | n/a | **none** on either GPU |
+| During scrolling (max task) | 6.8 / 9.2 ms | 5.3 / 8.4 ms |
+
+The remaining load tasks happen while the preloader sits still: WebGL context creation (~600 ms on the RTX, GPU-process start-up, unavoidable) and drei `Environment` building its reflection map in a React commit (~330 ms). The terminal texture was not a stall (≤ 30 redraws/s now, see 2.5).
+
+### 2.1 Real loading gate (items 21, 22)
+- `ReadyGate` (in the scene's Suspense) waits for every model and for `useProgress` to finish, runs `compileAsync`, does one hidden warm-up draw, then sets `ready` on the next frame. `SceneRenderer` draws nothing before `ready`; the canvas fades in over 500 ms when it flips.
+- The Preloader waits for `ready` (min 600 ms, max 8 s), its bar follows the real asset progress (published by `LoadProgress`; drei isn't imported outside the scene chunk, so three.js stays out of the first paint), then slides out as before and sets `revealed`.
+- Entrances are now relative to the reveal instead of fixed delays tuned to the old 1.8 s preloader: hero text +0.5 s, nav +0.6 s, rail +0.8 s, camera intro +0.3 s (each the old delay minus 1.8 s). Repeat visits keep their old short delays and have no preloader; the canvas fades in when ready.
+- `/media/profile.webp` is preloaded with the models (`useTexture.preload`).
+- Checks (`gating-checks.cjs`): first visit ready 1.9 s → reveal 3.05 s → hero text 3.75 s; models held 12 s → page revealed at the 8 s cap and the scene fades in later; repeat visit has no preloader. Same in dev.
+
+### 2.2 No false demotion (F4, item 23 interim)
+- The frame monitor starts 1.5 s after `ready`, downgrades only after **two** bad windows in a row, and **upgrades** after two good windows in which the scene was actually drawing (`renderStats.frames`). An idle page proves nothing with on-demand rendering. It never goes above the hardware-detected cap, which is now stored with the result (`tier|time|cap`). Before, a false demotion was stored for 7 days with no way back.
+- Checks: Iris Xe with 4× CPU throttle on a fresh profile stays `mid` for 30 s after ready; an old-format stored `low` is re-detected as `mid`; a stored `low` with cap `medium` climbs back to `mid` while scrolling smoothly.
+
+### 2.3 GPU selection
+- README: the Windows graphics-settings steps for `msedge.exe` / `chrome.exe`.
+- In dev or with `?perf`, the console logs `[workbench] GPU: …` at startup (`console.info`).
+
+### 2.5 No allocation in useFrame (item 25)
+Every `useFrame` in the project, audited:
+
+| Frame callback | Finding | Fix |
+|---|---|---|
+| `LaptopOnStand` (objects.tsx) | Built the command string and a new array of line objects **every frame** while at Skills; `Object.assign` with an object literal on arrival | Built once per flag (`runFor`, cached) and stored on the run ref; arrival assigns fields. Redraw only when the text changes, at most 30/s. The canvas redraw loop no longer slices the output array. |
+| `Rig` (Scene.tsx) | `Vector3.set(...tuple)` spread calls ×4 per frame; array destructuring of the dev pose | `fromArray`; index access |
+| `RestAntialiasRenderer.frame` (Scene.tsx) | Array destructuring of the jitter pair per sample | Index access |
+| `Polaroid` (objects.tsx) → `fadeStand` | `for…of` over the stand meshes every frame (iterator) | Index loop |
+| `ShadowUpdater`, `SceneRenderer` (Scene.tsx) | New in this phase; no allocation | n/a |
+| maath `easing.damp3` (called by Rig) | Checked: uses module-level scratch vectors | n/a |
+
+What remains: allocations inside three.js's own `render()` and in the canvas 2D redraw of the terminal (a substring and a `measureText` result, at most 30 times a second while it types). These are outside the frame loop's own code.
+
+### 2.6 Interim quick wins (removed again in Phase 4)
+Phases 3–4 (two-theme bakes plus the pilot sign-off) will take more than a week, so these were done:
+- **F2:** rest AA on the medium tier too. On the Iris Xe the monitor base's ribbed grille no longer shows moiré at rest, and the bezel edges are smooth.
+- **F5:** shadow map drawn only when the scene changes (`ShadowUpdater`, driven by `sceneVersion`: models in, polaroid moving, theme, tier), not on every moving frame.
+- **F6:** transmission off at runtime (`prepareMaterial` in models.tsx). Only `ABXY_Button` used it (45%, near-black, glossy, clear-coated), so it reads the same opaque at desk distance, and the per-frame transmission pre-pass is gone.
+- **F9 skipped on purpose.** It would drop the RTX pixel ratio from 1.5 to 1.25. The production baseline shows the RTX within its GPU budget, F9 would add motion aliasing (the original complaint), and fix.md 4.5 reverses it ("rendering above device ratio … acts as supersampling").
+
+| Per moving frame | Phase 1 | Phase 2 |
+|---|---|---|
+| Draw calls / triangles | 390 / 1,122,879 | **136 / 375,360** |
+| GPU ms, RTX 3050 | 3.08 | **1.68–1.89** |
+| GPU ms, Iris Xe | 8.67 | **6.49** |
+| Scroll FPS / p95, RTX | 59.6 / 16.9 ms | 59.6–59.7 / 16.9 ms |
+| Scroll FPS / p95, Iris Xe | 56.7 / 33.2 ms | 58.7 / 16.9 ms |
+| Console errors / warnings | 0 | 0 |
+
+(GPU ms for Phase 2 is the harness's `noShadowRedraw` figure, which is now what a moving frame costs; `full` forces a shadow redraw on every frame.)
+
+### 2.7 Clean-up (F10–F12)
+- The heavy unused PNGs had already left `/public` in the pre-Phase-0 housekeeping (now in the git-ignored `assets-src/renders/`).
+- Dead code removed: `woodTexture`, `keyboardTexture`, `gameCoverTexture` and their `roundRect` helper; `useGlb`'s now-unused `drop` option.
+- Polaroid: `scripts/assets/strip-polaroid.mjs` writes `public/models/v2/polaroid.v1.glb` without the card and placeholder photo: **175 KB → 5 KB**, Draco, 3 meshes / 3 materials / 0 textures. It's the first v2 asset, and `npm run check:assets` passes on it. The original GLB is untouched (rule 3). New devDependency: `@gltf-transform/functions`.
+- Anisotropy 8 on the profile photo and on every GLB texture.
+- The laptop's idle terminal now shows Vite instead of "Next.js 16.2 (Turbopack)".
+
+### Visuals
+`audit/stills/phase2/` vs `phase1/`: Iris Xe within 0.03–0.21% at every stop (rest AA smooths edges); RTX desk 0.06%. The RTX's other stops differ by cursor parallax only: with the cursor centred, the camera sits exactly on `POSES` at every stop, and with it off-centre it matches the parallax formula to 4 decimals.
+
+Harness fix: stills now wait for scrolling to settle first. A `window.scrollTo` issued while Lenis was still gliding from the wheel test was overridden by Lenis, so one "desk" still was taken at Work. Plain `scrollTo` on a settled page works (verified).
+
+### Done-when
+- Reveal only after `ready`: ✅ (plus an 8 s cap for slow networks)
+- No false demotion on Iris Xe: ✅ (4× CPU throttle, fresh profile, stays `mid`)
+- 200 ms stall explained and gone: ✅ (it was dev-mode; the real 2 s load freeze is fixed)
+- Zero allocations in `useFrame`: ✅ for the project's own frame code (table above)
+- `/public` clean: ✅

@@ -24,8 +24,12 @@ interface SceneState {
   anchors: number[];
   /** Active project on the monitor (fix.md Phase 6) */
   project: number;
-  /** Assets loaded and shaders compiled */
+  /** Assets loaded and shaders compiled; the scene draws nothing before this */
   ready: boolean;
+  /** Loading progress of the scene's assets, 0–100 (for the preloader bar) */
+  progress: number;
+  /** The page has been revealed (preloader gone, or none this visit): entrance animations start */
+  revealed: boolean;
   theme: Theme;
   tier: PerfTier;
   dpr: number;
@@ -40,6 +44,8 @@ export const useScene = create<SceneState>((set) => ({
   anchors: [],
   project: 0,
   ready: false,
+  progress: 0,
+  revealed: false,
   theme: "dark",
   tier: "high",
   dpr: 1.5,
@@ -61,6 +67,13 @@ export const markSceneDirty = () => {
   frame.version++;
 };
 export const sceneVersion = () => frame.version;
+
+/**
+ * Frames the 3D scene actually drew (bumped by the renderer). The frame-time monitor in
+ * utils/lowEnd only judges stretches where the scene was drawing: an idle page (on-demand
+ * rendering) says nothing about how heavy the scene is.
+ */
+export const renderStats = { frames: 0 };
 
 // ───────────────────────────── Theme ─────────────────────────────
 

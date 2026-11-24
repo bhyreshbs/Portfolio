@@ -15,18 +15,20 @@
  *   4. the GPU itself: software/legacy renderer → low; integrated → medium;
  *      discrete/Apple Silicon → high; unknown → medium
  *   5. modifiers: touch/mobile caps at medium; a 4K-class canvas on a non-high GPU → down one
- *   6. a runtime frame-time monitor steps the tier DOWN if the page actually stutters
+ *   6. a runtime frame-time monitor, once the 3D scene is ready, steps the tier down if the
+ *      page really stutters (two bad windows in a row) and back up, never above step 4-5's
+ *      hardware result, if the scene draws smoothly (two good drawing windows in a row)
  *
  * The tier is exposed as `html[data-tier="full" | "mid" | "lite"]` so CSS can adapt too.
  */
 
 import { useEffect, useSyncExternalStore } from "react";
-import { useScene } from "@/state/sceneStore";
+import { renderStats, useScene } from "@/state/sceneStore";
 
 export type PerfTier = "high" | "medium" | "low";
 export type PerfPreference = PerfTier | "auto";
 
-const AUTO_KEY = "perf-auto"; // "tier|timestamp"
+const AUTO_KEY = "perf-auto"; // "tier|timestamp|cap"
 const PREF_KEY = "perf-pref";
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const ORDER: PerfTier[] = ["low", "medium", "high"];
@@ -34,6 +36,8 @@ const ORDER: PerfTier[] = ["low", "medium", "high"];
 // Server render and the first client render both use "high", so markup always matches.
 let tier: PerfTier = "high";
 let preference: PerfPreference = "auto";
+// Best tier the hardware supports (steps 3-5); the monitor never upgrades past it
+let cap: PerfTier = "high";
 let initialised = false;
 const listeners = new Set<() => void>();
 
@@ -66,6 +70,9 @@ const write = (k: string, v: string | null) => {
   }
 };
 const down = (t: PerfTier): PerfTier => ORDER[Math.max(0, ORDER.indexOf(t) - 1)];
+const up = (t: PerfTier): PerfTier => ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(t) + 1)];
+const rank = (t: PerfTier) => ORDER.indexOf(t);
+const isTier = (v: unknown): v is PerfTier => v === "high" || v === "medium" || v === "low";
 
 // ───────────────────────── GPU / device classification ─────────────────────────
 
@@ -121,41 +128,78 @@ function detect(): PerfTier {
 
 // ───────────────────────── Runtime frame-time monitor ─────────────────────────
 
+const WINDOW = 90; // frames per judgement
+const BAD_MS = 32; // average frame time worse than ~31 fps
+const GOOD_MS = 20; // average better than 50 fps
+const START_AFTER_READY_MS = 1500; // let the reveal and the camera intro settle first
+const WATCH_MS = 25_000;
+const MAX_CHANGES = 3; // stops a device that sits on the boundary from flip-flopping
+let monitorRun = 0;
+
 /**
- * Samples real frame times for the first ~25s. If the page averages worse than ~31fps over
- * a 90-frame window, drop one tier (never more than twice). Ignores frames while the tab is
- * hidden/throttled so a background tab can't trigger a downgrade.
+ * Samples real frame times for ~25 s, starting 1.5 s after the 3D scene is ready (fix.md 2.2):
+ * before that, model loading and shader compiling made healthy GPUs look slow, which is how
+ * the Iris Xe got demoted to "lite". Two bad 90-frame windows in a row step the tier down;
+ * two good windows in a row, in which the scene was actually drawing, step it back up to at
+ * most the hardware cap. Frames while the tab is hidden, and stalls from tab switches, are
+ * ignored.
  */
 function startMonitor() {
+  const run = ++monitorRun;
+  const begin = () => window.setTimeout(() => run === monitorRun && requestAnimationFrame(tick), START_AFTER_READY_MS);
+  if (useScene.getState().ready) begin();
+  else {
+    const off = useScene.subscribe((s) => {
+      if (!s.ready) return;
+      off();
+      begin();
+    });
+  }
+
+  let started = 0;
   let last = 0;
   let frames: number[] = [];
-  let downgrades = 0;
-  const started = performance.now();
+  let drawnAtWindowStart = renderStats.frames;
+  let bad = 0;
+  let good = 0;
+  let changes = 0;
 
-  const tick = (now: number) => {
-    if (preference !== "auto" || tier === "low" || now - started > 25_000 || downgrades >= 2) return;
+  const change = (next: PerfTier) => {
+    changes++;
+    bad = good = 0;
+    write(AUTO_KEY, `${next}|${Date.now()}|${cap}`);
+    apply(next);
+  };
+
+  function tick(now: number) {
+    if (run !== monitorRun || preference !== "auto" || changes >= MAX_CHANGES) return;
+    if (!started) started = now;
+    if (now - started > WATCH_MS) return;
     if (last && !document.hidden) {
       const dt = now - last;
       if (dt < 250) frames.push(dt); // ignore stalls from tab switches
     }
     last = now;
 
-    // Skip the first 2s: font load, hydration and the intro animation compile shaders/layers
-    if (frames.length >= 90 && now - started > 2000) {
+    if (frames.length >= WINDOW) {
       const avg = frames.reduce((a, b) => a + b, 0) / frames.length;
+      // the scene drew in most of these frames (on-demand rendering idles otherwise)
+      const drawing = renderStats.frames - drawnAtWindowStart >= frames.length * 0.8;
       frames = [];
-      if (avg > 32) {
-        downgrades++;
-        const next = down(tier);
-        write(AUTO_KEY, `${next}|${Date.now()}`);
-        apply(next);
+      drawnAtWindowStart = renderStats.frames;
+      if (avg > BAD_MS) {
+        good = 0;
+        if (++bad >= 2 && tier !== "low") change(down(tier));
+      } else if (drawing && avg < GOOD_MS) {
+        bad = 0;
+        if (++good >= 2 && rank(tier) < rank(cap)) change(up(tier));
+      } else {
+        // an idle or middling window breaks either run
+        bad = good = 0;
       }
-    } else if (frames.length >= 90) {
-      frames = [];
     }
     requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  }
 }
 
 // ───────────────────────── Public API ─────────────────────────
@@ -178,13 +222,16 @@ function init() {
     return;
   }
 
-  const [stored, ts] = (read(AUTO_KEY) ?? "").split("|");
-  if ((stored === "high" || stored === "medium" || stored === "low") && Date.now() - Number(ts) < TTL_MS) {
+  const [stored, ts, storedCap] = (read(AUTO_KEY) ?? "").split("|");
+  if (isTier(stored) && isTier(storedCap) && Date.now() - Number(ts) < TTL_MS) {
+    // a previous visit's result, possibly stepped down by the monitor; the cap allows stepping back up
+    cap = storedCap;
     apply(stored);
   } else {
-    const detected = detect();
-    write(AUTO_KEY, `${detected}|${Date.now()}`);
-    apply(detected);
+    // nothing stored yet (or the older "tier|timestamp" format, which had no cap): detect again
+    cap = detect();
+    write(AUTO_KEY, `${cap}|${Date.now()}|${cap}`);
+    apply(cap);
   }
   startMonitor();
 }
@@ -194,10 +241,12 @@ export function setPerfPreference(next: PerfPreference) {
   preference = next;
   if (next === "auto") {
     write(PREF_KEY, null);
-    write(AUTO_KEY, null);
-    apply(detect());
+    cap = detect();
+    write(AUTO_KEY, `${cap}|${Date.now()}|${cap}`);
+    apply(cap);
     startMonitor();
   } else {
+    monitorRun++; // a manual choice stops any running monitor
     write(PREF_KEY, next);
     apply(next);
   }

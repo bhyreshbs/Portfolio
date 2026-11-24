@@ -143,11 +143,24 @@ function skillLines(flag: SkillFlag): TermLine[] {
   return lines;
 }
 
+/** Command and output per flag, built once (the frame loop only reads them: fix.md 2.5). */
+const RUNS = new Map<SkillFlag, { command: string; output: TermLine[] }>();
+function runFor(flag: SkillFlag) {
+  let job = RUNS.get(flag);
+  if (!job) {
+    job = { command: skillCommand(flag), output: skillLines(flag) };
+    RUNS.set(flag, job);
+  }
+  return job;
+}
+
 const TYPE_DELAY = 0.35; // screen clears, a beat, then typing starts
 const PER_CHAR = 0.06;
 const PER_LINE = 0.11;
 // Share of the Skills hold over which scrolling prints the whole run
 const SCROLL_SPAN = 0.6;
+// Redraws of the terminal canvas (and its texture upload) at most this often (fix.md 2.4)
+const REDRAW_INTERVAL = 1 / 30;
 
 /**
  * Laptop raised on an aluminium stand, a terminal open on screen.
@@ -162,7 +175,16 @@ export function LaptopOnStand(props: GroupProps) {
   const screenNode = useMemo(() => model.getObjectByName("Screen") ?? null, [model]);
   const screen = useMemo(() => terminalScreen(), []);
 
-  const run = useRef({ active: false, start: 0, flag: "all" as SkillFlag, fromFlag: false, typed: -1, shown: -1 });
+  const run = useRef({
+    active: false,
+    start: 0,
+    flag: "all" as SkillFlag,
+    fromFlag: false,
+    typed: -1,
+    shown: -1,
+    lastDraw: -1,
+    ...runFor("all"),
+  });
   useFrame((state) => {
     const k = stopIndex("skills");
     if (k < 0) return;
@@ -172,8 +194,17 @@ export function LaptopOnStand(props: GroupProps) {
     const flag = useScene.getState().skillFlag;
 
     // Arriving, or a new flag picked while here: start a fresh run
-    if (away < 0.15 && (!r.active || r.flag !== flag))
-      Object.assign(r, { active: true, start: t, fromFlag: r.active, flag, typed: -1, shown: -1 });
+    if (away < 0.15 && (!r.active || r.flag !== flag)) {
+      const job = runFor(flag);
+      r.fromFlag = r.active;
+      r.active = true;
+      r.start = t;
+      r.flag = flag;
+      r.command = job.command;
+      r.output = job.output;
+      r.typed = -1;
+      r.shown = -1;
+    }
     // Well on the way to another stop: back to the idle session
     if (r.active && away > 0.6) {
       r.active = false;
@@ -183,8 +214,7 @@ export function LaptopOnStand(props: GroupProps) {
     }
     if (!r.active) return;
 
-    const command = skillCommand(r.flag);
-    const output = skillLines(r.flag);
+    const { command, output } = r;
     const total = command.length + output.length;
     // Progress in steps (one per character, then one per line): by time, and by scroll
     const elapsed = t - r.start - TYPE_DELAY;
@@ -195,13 +225,16 @@ export function LaptopOnStand(props: GroupProps) {
     const steps = Math.min(total, Math.floor(Math.max(byTime, byScroll)));
     const typed = Math.min(command.length, steps);
     const shown = Math.max(0, steps - command.length);
-    if (typed !== r.typed || shown !== r.shown) {
+    const changed = typed !== r.typed || shown !== r.shown;
+    // Redraw only when the text changed, at most 30 times a second; the last step always draws
+    if (changed && (t - r.lastDraw >= REDRAW_INTERVAL || steps === total)) {
       screen.run(command, typed, output, shown);
       markSceneDirty();
       r.typed = typed;
       r.shown = shown;
+      r.lastDraw = t;
     }
-    if (shown < output.length) state.invalidate();
+    if (shown < output.length || typed !== r.typed || shown !== r.shown) state.invalidate();
   });
   return (
     <group {...props}>
@@ -366,6 +399,10 @@ export function PenStand(props: GroupProps) {
 // ───────────────────────────── Polaroid ─────────────────────────────
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+// The polaroid's photo: fetched with the models, so the scene is ready in one go (fix.md 2.1)
+const PROFILE_PHOTO = "/media/profile.webp";
+useTexture.preload(PROFILE_PHOTO);
 const smooth01 = (x: number) => x * x * (3 - 2 * x);
 
 /**
@@ -377,9 +414,9 @@ const smooth01 = (x: number) => x * x * (3 - 2 * x);
  */
 export function Polaroid(props: GroupProps) {
   // The Blender stand (backing board, strut, hinge tape). Its own card and placeholder photo
-  // are dropped: the card here is code, so it can carry the real photo, the notes on the back
-  // and the pick-up-and-flip motion.
-  const stand = useGlb(MODELS.polaroid, { drop: ["Polaroid_Card", "Polaroid_Photo"], pose: fadeableStand });
+  // are stripped from the file (scripts/assets/strip-polaroid.mjs): the card here is code, so it
+  // can carry the real photo, the notes on the back and the pick-up-and-flip motion.
+  const stand = useGlb(MODELS.polaroid, { pose: fadeableStand });
   // The stand's meshes, faded out while the card is held up (see fadeableStand)
   const standMeshes = useRef<THREE.Mesh[]>([]);
   useEffect(() => {
@@ -387,7 +424,7 @@ export function Polaroid(props: GroupProps) {
     stand.traverse((o) => (o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh));
     standMeshes.current = meshes;
   }, [stand]);
-  const photo = useTexture("/media/profile.webp");
+  const photo = useTexture(PROFILE_PHOTO);
   const caption = useMemo(() => captionTexture(), []);
   const back = useMemo(() => polaroidBackTexture(), []);
   const invalidate = useThree((s) => s.invalidate);
@@ -399,6 +436,7 @@ export function Polaroid(props: GroupProps) {
     // (0.33) to mid-chest (0.70). Texture offsets are measured from the bottom edge.
     t.repeat.set(379 / 683, 379 / 1024);
     t.offset.set(0.2125, 1 - 0.7);
+    t.anisotropy = 8; // seen at a slant on the desk (three clamps to what the GPU supports)
     t.needsUpdate = true;
     return t;
   }, [photo]);
@@ -489,9 +527,10 @@ function fadeableStand(root: THREE.Object3D) {
   });
 }
 function fadeStand(meshes: THREE.Mesh[], opacity: number) {
-  for (const mesh of meshes) {
-    (mesh.material as THREE.Material).opacity = opacity;
-    mesh.visible = opacity > 0.02;
+  // index loop: runs every frame, and for...of creates an iterator
+  for (let i = 0; i < meshes.length; i++) {
+    (meshes[i].material as THREE.Material).opacity = opacity;
+    meshes[i].visible = opacity > 0.02;
   }
 }
 // How far, and which way, the card comes up off its stand at the About stop: 7 cm along the

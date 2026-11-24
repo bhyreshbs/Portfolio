@@ -144,7 +144,11 @@ const INIT = () => {
   const stillsDir = process.env.STILLS_DIR || __dirname;
   fs.mkdirSync(stillsDir, { recursive: true });
   const stops = await page.evaluate(() => Array.from(document.querySelectorAll('[data-stop]')).map((el, i) => ({ id: el.dataset.stop, y: i === 0 ? 0 : Math.round(el.getBoundingClientRect().top + scrollY) })));
+  // wait until any smooth scroll (Lenis) has settled: a native scrollTo issued mid-glide is
+  // overridden by Lenis carrying on to its own target
+  const settle = () => page.evaluate(() => new Promise((res) => { let last = -1, same = 0; const t = () => { if (scrollY === last) same++; else { same = 0; last = scrollY; } if (same >= 30) res(); else requestAnimationFrame(t); }; requestAnimationFrame(t); }));
   for (const s of stops) {
+    await settle();
     await page.evaluate((y) => window.scrollTo(0, y), s.y);
     await page.waitForTimeout(4500);
     await page.screenshot({ path: path.join(stillsDir, `${label}-${stops.indexOf(s)}-${s.id}.png`) });

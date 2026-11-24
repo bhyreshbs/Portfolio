@@ -2,11 +2,11 @@ import { Suspense, useEffect, useRef } from "react";
 import gsap from "gsap";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
+import { Environment, Lightformer, useProgress } from "@react-three/drei";
 import { easing } from "maath";
 import type { PerfTier } from "@/utils/lowEnd";
 import { pathProgress, stopIds, type StopId } from "@/utils/scenePath";
-import { markSceneDirty, sceneVersion, scrollRef, useScene } from "@/state/sceneStore";
+import { markSceneDirty, renderStats, sceneVersion, scrollRef, useScene } from "@/state/sceneStore";
 import {
   Controller,
   Desk,
@@ -118,10 +118,11 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
     const { camera, size } = state;
     if (DEBUG_POSE) {
       // dev only: ?cam=x,y,z,lookX,lookY,lookZ[,fov] pins the camera for close-up checks
-      const [x, y, z, lx, ly, lz, fov = 30] = DEBUG_POSE;
+      const P = DEBUG_POSE;
+      const fov = P[6] ?? 30;
       const cam = camera as THREE.PerspectiveCamera;
-      cam.position.set(x, y, z);
-      cam.lookAt(lx, ly, lz);
+      cam.position.set(P[0], P[1], P[2]);
+      cam.lookAt(P[3], P[4], P[5]);
       if (cam.fov !== fov) {
         cam.fov = fov;
         cam.updateProjectionMatrix();
@@ -141,14 +142,21 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
     const a = A[shape];
     const b = B[shape];
 
-    tmp.pos.set(...a.pos).lerp(tmp.b.set(...b.pos), f);
+    // fromArray, not set(...spread): nothing is allocated per frame (fix.md 2.5)
+    tmp.pos.fromArray(a.pos).lerp(tmp.b.fromArray(b.pos), f);
     tmp.pos.y += Math.sin(Math.PI * f) * ARC_LIFT;
-    tmp.aim.set(...a.look).lerp(tmp.b.set(...b.look), f);
+    tmp.aim.fromArray(a.look).lerp(tmp.b.fromArray(b.look), f);
 
-    // Intro: on load the camera settles onto the desk from higher and further back
-    if (started.current === null) started.current = state.clock.elapsedTime;
-    const intro = still ? 1 : easeOutCubic(clamp01((state.clock.elapsedTime - started.current - introDelay) / 2.6));
-    tmp.pos.lerp(tmp.b.set(...INTRO_FROM[shape]), (1 - intro) * clamp01(1 - p));
+    // Intro: the camera settles onto the desk from higher and further back. It starts once the
+    // scene is drawing (ready) and the page is revealed (preloader gone), so it is never spent
+    // behind the preloader.
+    if (started.current === null) {
+      const { ready, revealed } = useScene.getState();
+      if (ready && revealed) started.current = state.clock.elapsedTime;
+    }
+    const intro =
+      still ? 1 : started.current === null ? 0 : easeOutCubic(clamp01((state.clock.elapsedTime - started.current - introDelay) / 2.6));
+    tmp.pos.lerp(tmp.b.fromArray(INTRO_FROM[shape]), (1 - intro) * clamp01(1 - p));
 
     const cam = camera as THREE.PerspectiveCamera;
     const fov = lerp(a.fov, b.fov, f);
@@ -180,8 +188,8 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
     const aiming = easing.damp3(look.current, tmp.aim, SMOOTH_TIME, step, Infinity, undefined, 1e-4);
     camera.lookAt(look.current);
 
-    // On-demand rendering: keep drawing while the camera is still settling
-    if (moving || aiming || intro < 1) state.invalidate();
+    // On-demand rendering: keep drawing while the camera is settling or the intro is playing
+    if (moving || aiming || (started.current !== null && intro < 1)) state.invalidate();
   });
   return null;
 }
@@ -223,32 +231,86 @@ function Invalidator() {
   return null;
 }
 
-/*
- * three.js links shader programs at load but only finalises each one on its first draw, which
- * blocks the main thread. Objects that start off screen would hit that mid-scroll (one stall
- * measured 656 ms). Compiling the whole scene up front, asynchronously, moves that to load.
+/**
+ * Loading gate (fix.md 2.1). Mounted inside the scene's Suspense, so it runs once every model
+ * has resolved; it also waits for any texture still loading (drei useProgress). Then it
+ * compiles every shader asynchronously, and only after that marks the scene ready. Nothing is
+ * drawn before `ready` (see SceneRenderer): drawing earlier made three.js compile the same
+ * shaders synchronously on first use, which froze the page for ~2 s at load (traced on both
+ * GPUs, mostly GetProgramiv waits).
  */
-function Warmup() {
+function ReadyGate() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
+  const loading = useProgress((s) => s.active);
   useEffect(() => {
+    if (loading) return;
     let live = true;
+    let frame = 0;
     gl.compileAsync(scene, camera).then(() => {
       if (!live) return;
-      useScene.getState().set({ ready: true });
-      invalidate();
+      // One hidden warm-up draw (the canvas is still transparent): compileAsync doesn't cover
+      // the shadow-map depth shaders, so the first draw still compiles a few. Doing it here
+      // keeps that ~100 ms off the frame where the preloader starts sliding away.
+      gl.shadowMap.needsUpdate = true;
+      gl.render(scene, camera);
+      frame = requestAnimationFrame(() => {
+        if (!live) return;
+        useScene.getState().set({ ready: true, progress: 100 });
+        markSceneDirty(); // first shadow map for the real frame
+        invalidate();
+      });
     });
     return () => {
       live = false;
+      cancelAnimationFrame(frame);
     };
-  }, [gl, scene, camera, invalidate]);
+  }, [loading, gl, scene, camera, invalidate]);
+  return null;
+}
+
+/** Publishes the asset loading progress for the preloader's bar (whole percent steps only). */
+function LoadProgress() {
+  const progress = useProgress((s) => Math.floor(s.progress));
+  useEffect(() => {
+    if (!useScene.getState().ready) useScene.getState().set({ progress: Math.min(progress, 99) });
+  }, [progress]);
   return null;
 }
 
 /*
- * At-rest anti-aliasing (high tier, i.e. discrete GPUs such as RTX laptops). Browsers can't
+ * Shadows (fix.md 2.6, F5, interim until baking): the lights and almost everything they light
+ * are static, so the shadow map is drawn only when the scene changes (a model in, the polaroid
+ * moving, the theme or tier switching: all bump sceneVersion), not on every frame the camera
+ * moves. Runs before the renderer (priority 0 < 1).
+ */
+function ShadowUpdater({ light, tier }: { light: boolean; tier: PerfTier }) {
+  const get = useThree((s) => s.get);
+  const last = useRef(-1);
+  useEffect(() => {
+    const { shadowMap } = get().gl;
+    shadowMap.autoUpdate = false;
+    shadowMap.needsUpdate = true;
+    return () => {
+      shadowMap.autoUpdate = true;
+    };
+  }, [get]);
+  useEffect(() => {
+    markSceneDirty(); // theme flips which light casts; tier changes the shadow map size
+  }, [light, tier]);
+  useFrame((state) => {
+    const v = sceneVersion();
+    if (v === last.current) return;
+    last.current = v;
+    state.gl.shadowMap.needsUpdate = true;
+  });
+  return null;
+}
+
+/*
+ * At-rest anti-aliasing (high and medium tiers: discrete and integrated GPUs). Browsers can't
  * reach DLAA/DLSS, so this does the same idea in WebGL: once the camera and scene have been
  * still for a couple of frames, the scene is drawn 32 more times, each with a sub-pixel camera
  * jitter, and the frames are averaged. The rest image ends up ~32x supersampled: clean edges
@@ -337,7 +399,6 @@ class RestAntialiasRenderer {
       this.version = sceneVersion();
       this.still = 0;
       this.count = 0;
-      gl.shadowMap.autoUpdate = true;
       gl.render(scene, camera);
       return true; // check again next frame: the camera may have come to rest
     }
@@ -347,11 +408,10 @@ class RestAntialiasRenderer {
     }
     if (this.count >= REST_SAMPLES) return false; // converged: leave the sharp frame up
 
-    // nothing moves while blending, so shadows are drawn once, on the first sample
-    gl.shadowMap.autoUpdate = this.count === 0;
+    // (shadows: drawn only when the scene changes, see ShadowUpdater, so never per sample)
     const { width, height } = this.sample;
-    const [jx, jy] = JITTER[this.count];
-    camera.setViewOffset(width, height, jx, jy, width, height);
+    const jitter = JITTER[this.count];
+    camera.setViewOffset(width, height, jitter[0], jitter[1], width, height);
     gl.setRenderTarget(this.sample);
     gl.render(scene, camera);
     camera.clearViewOffset();
@@ -375,7 +435,6 @@ class RestAntialiasRenderer {
   }
 
   dispose() {
-    this.gl.shadowMap.autoUpdate = true;
     this.sample.dispose();
     this.sum.dispose();
     this.add.dispose();
@@ -384,7 +443,12 @@ class RestAntialiasRenderer {
   }
 }
 
-function RestAntialias({ light }: { light: boolean }) {
+/**
+ * Draws the canvas (priority 1: R3F stops its own render). Nothing is drawn until the scene is
+ * ready (see ReadyGate). With `restAA` the at-rest anti-aliasing takes over: on every tier but
+ * the lite one (fix.md 2.6, F2), since it only costs ~32 extra frames once the camera is still.
+ */
+function SceneRenderer({ restAA }: { restAA: boolean }) {
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
@@ -393,6 +457,7 @@ function RestAntialias({ light }: { light: boolean }) {
   const renderer = useRef<RestAntialiasRenderer | null>(null);
 
   useEffect(() => {
+    if (!restAA) return;
     const r = new RestAntialiasRenderer(gl);
     const { size: now, viewport } = get();
     r.setSize(now.width, now.height, viewport.dpr);
@@ -402,18 +467,15 @@ function RestAntialias({ light }: { light: boolean }) {
       renderer.current = null;
       r.dispose();
     };
-  }, [gl, get, invalidate]);
+  }, [restAA, gl, get, invalidate]);
   useEffect(() => {
     renderer.current?.setSize(size.width, size.height, dpr);
     invalidate();
   }, [size, dpr, invalidate]);
-  useEffect(() => {
-    markSceneDirty();
-    invalidate();
-  }, [light, invalidate]);
 
-  // Priority 1: this takes over drawing the canvas (R3F stops its own render)
   useFrame((state) => {
+    if (!useScene.getState().ready) return;
+    renderStats.frames++;
     const r = renderer.current;
     if (!r) {
       state.gl.render(state.scene, state.camera);
@@ -437,7 +499,7 @@ function Reflections({ light }: { light: boolean }) {
 
 function Objects({ shadowMap, light }: { shadowMap: number; light: boolean }) {
   return (
-    // One Suspense for every model and texture, so the desk appears whole and Warmup runs
+    // One Suspense for every model and texture, so the desk appears whole and ReadyGate runs
     // once everything is in the scene
     <Suspense fallback={null}>
       <Desk light={light} />
@@ -454,7 +516,7 @@ function Objects({ shadowMap, light }: { shadowMap: number; light: boolean }) {
       <Polaroid position={[0.97, 0, -0.36]} rotation={[0, -0.3, 0]} />
       <LaptopOnStand position={[1.27, 0, -0.34]} rotation={[0, -0.45, 0]} />
       <Controller position={[1.4, 0, 0.07]} rotation={[0, -0.3, 0]} />
-      <Warmup />
+      <ReadyGate />
     </Suspense>
   );
 }
@@ -488,6 +550,12 @@ export default function WorkbenchScene({
         // Measurement hook (fix.md 0.3): the renderer on window.__gl in dev, or in production with ?perf
         if (import.meta.env.DEV || window.location.search.includes("perf"))
           (window as unknown as { __gl?: THREE.WebGLRenderer }).__gl = gl;
+        if (import.meta.env.DEV || window.location.search.includes("perf")) {
+          // fix.md 2.3: which GPU this run is on (Windows picks per browser, not per page)
+          const ctx = gl.getContext();
+          const info = ctx.getExtension("WEBGL_debug_renderer_info");
+          console.info("[workbench] GPU:", info ? ctx.getParameter(info.UNMASKED_RENDERER_WEBGL) : ctx.getParameter(ctx.RENDERER));
+        }
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = light ? 1.0 : 1.05;
       }}
@@ -513,7 +581,9 @@ export default function WorkbenchScene({
       <Objects shadowMap={shadowMap} light={light} />
       <Rig introDelay={introDelay} still={still} />
       <Invalidator />
-      {tier === "high" && !DEV_NO_REST_AA && <RestAntialias light={light} />}
+      <LoadProgress />
+      {shadowMap > 0 && <ShadowUpdater light={light} tier={tier} />}
+      <SceneRenderer restAA={tier !== "low" && !DEV_NO_REST_AA} />
     </Canvas>
   );
 }
