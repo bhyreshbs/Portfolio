@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workbench Pathway</title>
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #ffffff; --ink: #1d1b18; --mute: #6b655c; --line: #e2dcd2;
+    --accent: #b4561c; --c-need: #b4561c; --c-opt: #2f6f8f; --c-done: #4d7a45; --c-fall: #6b655c; --code: #efe9de;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151311; --card: #1e1b18; --ink: #efe9de; --mute: #a39b8e; --line: #2d2924;
+      --accent: #e08a4c; --c-need: #e08a4c; --c-opt: #6bb0d1; --c-done: #8cbf82; --c-fall: #a39b8e; --code: #26221e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 40px 16px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 6px; letter-spacing: -0.02em; }
+  h2 { font-size: 1.25rem; margin: 44px 0 12px; }
+  p { margin: 8px 0; }
+  .lede { color: var(--mute); max-width: 64ch; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px; font: 0.88em ui-monospace, Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 0.78rem; color: var(--mute); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .scroll { overflow-x: auto; }
+  .pill { font-size: 0.74rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+  .need { color: var(--c-need); } .opt { color: var(--c-opt); } .done { color: var(--c-done); } .fall { color: var(--c-fall); }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 14px 0; }
+  .step header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .num { font: 700 1.1rem ui-monospace, Consolas, monospace; color: var(--accent); }
+  .step h3 { margin: 0; font-size: 1.08rem; }
+  .step .pill { margin-left: auto; }
+  dl { margin: 10px 0 0; display: grid; grid-template-columns: 58px 1fr; gap: 6px 12px; }
+  dt { font-weight: 600; color: var(--mute); font-size: 0.85rem; padding-top: 2px; }
+  dd { margin: 0; }
+  .note { border-left: 3px solid var(--accent); padding: 4px 14px; margin: 16px 0; color: var(--mute); }
+  .part { margin: 40px 0 0; font-size: 0.8rem; font-weight: 700; color: var(--mute); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  @media (max-width: 560px) { dl { grid-template-columns: 1fr; } dt { padding-top: 6px; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Workbench pathway</h1>
+<p class="lede">Why the 3D desk looks low-quality next to Bruno Simon's, and the order to fix it. Revised: work that survives baking comes first, then a pilot bake decides the rest, so nothing gets built twice. Nothing is implemented yet.</p>
+
+<h2>1. What is wrong</h2>
+<p>From reading the scene code and the last production stills (<code>audit/stills/phase2/</code>).</p>
+<div class="scroll">
+<table>
+  <tr><th>What you see</th><th>Cause</th></tr>
+  <tr><td>Jagged, shimmering edges</td><td>High tier pixel ratio is <code>clamp(devicePixelRatio, 1.5, 2)</code> (<code>Scene.tsx:203</code>). At Windows 125% that is 1.5, a non-integer ratio the browser resamples, which softens edges and makes thin lines crawl. Scrolling uses only 4x MSAA; the 32-sample extra pass runs only at rest. Thin parts (monitor stand ribs, 78 vents, keycaps, light bar) are sub-pixel geometry and shimmer. <strong>Anti-aliasing only softens that; removing the geometry fixes it.</strong></td></tr>
+  <tr><td>Desk blown out to flat grey-white</td><td>One strong warm spotlight plus ACES tone mapping at exposure 1.05 (<code>Scene.tsx:559</code>). No wood grain, no walnut colour.</td></tr>
+  <tr><td>Flat, low-contrast, plastic look</td><td>Reflections come from 3 small panels at 128 px (<code>Scene.tsx:492</code>); dark-theme ambient light is 0.05; materials are the raw Blender ones.</td></tr>
+  <tr><td>Objects look pasted on</td><td>One spotlight shadow map, no ambient occlusion, no contact darkening. Empty wall, no floor, no depth.</td></tr>
+  <tr><td>Quality varies by machine</td><td>The hand-written tier system (<code>utils/lowEnd.ts</code>, 269 lines) can demote a machine to the low tier: no shadows, no extra anti-aliasing, lower pixel ratio. Integrated GPUs (Edge, Iris Xe) start on medium. Check the real tier before judging.</td></tr>
+</table>
+</div>
+
+<div class="note">The Bruno Simon look comes mostly from <strong>baked lighting</strong>: shadows, bounce light and occlusion pre-computed in Blender and shown with flat unlit materials. It also costs almost nothing at runtime, which matters most on the Iris Xe. So the plan is: do the cheap work that baking keeps, run a pilot bake, and only fall back to real-time lighting if the pilot disappoints.</div>
+
+<h2>2. Tools</h2>
+<p>Status: <span class="pill need">use</span> in the main path, <span class="pill opt">optional</span> small extra we are still using, <span class="pill fall">fallback</span> only if the pilot bake fails, <span class="pill done">done</span> already in the code.</p>
+<div class="scroll">
+<table>
+  <tr><th>Tool</th><th>Status</th><th>Role</th></tr>
+  <tr><td>Vite 8, React 19, react-three-fiber, drei, Zustand, GSAP ScrollTrigger + Lenis, maath</td><td><span class="pill done">done</span></td><td>The stack (Phase 1). Nothing to add.</td></tr>
+  <tr><td>Loading gate: <code>useProgress</code>, <code>compileAsync</code></td><td><span class="pill done">done</span></td><td>No first-scroll stalls (Phase 2). Keep.</td></tr>
+  <tr><td>drei <code>PerformanceMonitor</code></td><td><span class="pill need">use</span></td><td>Replaces the 269-line tier system. Steps the pixel ratio up and down by real frame time and protects the Iris Xe.</td></tr>
+  <tr><td>Blender + Cycles bake (MCP for Blender)</td><td><span class="pill need">use</span></td><td>Makes the baked lighting, ambient occlusion and shadows. Sources in <code>assets-src/blender/</code>.</td></tr>
+  <tr><td><code>MeshBasicMaterial</code> (unlit) on baked atlases</td><td><span class="pill need">use</span></td><td>Shows the bake. Zero real-time lights, zero shadow maps.</td></tr>
+  <tr><td>gltf-transform (<code>@gltf-transform/cli</code>, already a dev dependency)</td><td><span class="pill need">use</span></td><td>Merge to 1 to 3 meshes per atlas, dedupe, Draco. Only after the pilot passes.</td></tr>
+  <tr><td>KTX2 (<code>toktx</code> from KTX-Software, Basis transcoder in <code>public/basis/</code>)</td><td><span class="pill need">use</span></td><td>Small GPU textures for the atlases, 2048 on high and 1024 on medium. Installing <code>toktx</code> needs your approval. WebP is the fallback.</td></tr>
+  <tr><td>Draco decoder (self-hosted in <code>public/draco/</code>)</td><td><span class="pill done">done</span></td><td>Already served locally.</td></tr>
+  <tr><td><code>@react-three/postprocessing</code>: <code>Bloom</code></td><td><span class="pill opt">optional</span></td><td>Small glow on the light bar and screens. High and medium tiers, with <code>multisampling={4}</code> so MSAA is kept.</td></tr>
+  <tr><td><code>@react-three/postprocessing</code>: <code>SMAA</code></td><td><span class="pill opt">optional</span></td><td>Only if stills show edges still crawling after the pixel ratio, geometry and bake changes. Compare against the current 32-sample renderer before deleting it.</td></tr>
+  <tr><td>drei <code>ContactShadows</code></td><td><span class="pill opt">optional</span></td><td>A soft fake shadow under the moving parts (controller, mouse, polaroid), which cannot be baked into the floor.</td></tr>
+  <tr><td>Real-time lighting rig (key / fill / rim), richer <code>Environment</code></td><td><span class="pill fall">fallback</span></td><td>Only if the pilot bake disappoints.</td></tr>
+  <tr><td><code>N8AO</code> / SSAO</td><td><span class="pill fall">fallback</span></td><td>Expensive on the Iris Xe. Baking makes ambient occlusion free, so use it only in the fallback and test on the Iris Xe first.</td></tr>
+  <tr><td>Playwright harness (<code>audit/harness/</code>), <code>check:assets</code>, <code>perf-budget.json</code>, oxlint, <code>tsc</code></td><td><span class="pill done">done</span></td><td>How every step is measured. Production build only.</td></tr>
+</table>
+</div>
+
+<p class="part">PART A · CHEAP WORK THAT BAKING KEEPS (about an afternoon)</p>
+
+<section class="step">
+  <header><span class="num">01</span><h3>Pixel ratio and tier check</h3><span class="pill need">first</span></header>
+  <dl>
+    <dt>What</dt><dd>Clean integer pixel ratios (high 2, medium 1.5, low 1), and confirm your machine is on the high tier.</dd>
+    <dt>Why</dt><dd>The cheapest anti-aliasing there is: more pixels than the screen shows, then downsampled. It fixes the jaggies directly. The RTX 3050 frame was about 2.9 ms in the last measurement, so there is room.</dd>
+    <dt>How</dt><dd>Change <code>DPR</code> in <code>Scene.tsx</code>. Log the active tier in dev. Take stills at the five stops with the cursor parked at centre, as the before pictures for every later step.</dd>
+  </dl>
+</section>
+
+<section class="step">
+  <header><span class="num">02</span><h3><code>PerformanceMonitor</code> replaces the custom tier system</h3><span class="pill need">use</span></header>
+  <dl>
+    <dt>What</dt><dd>Quality adapts to real frame time instead of the 269-line hand-written monitor.</dd>
+    <dt>Why</dt><dd>It does not improve the look, but it stops false demotion to the low tier and protects the Iris Xe as quality goes up.</dd>
+    <dt>How</dt><dd>Mount it once the scene is ready. Pixel ratio steps of 0.5 between 1 and 2, with <code>flipflops</code> to avoid bouncing. Tiers then only choose the pixel ratio cap and the atlas size. Delete the old frame sampling from <code>lowEnd.ts</code>, keep the reduced-motion and hardware checks.</dd>
+  </dl>
+</section>
+
+<section class="step">
+  <header><span class="num">03</span><h3>Desk wood texture and materials</h3><span class="pill need">use</span></header>
+  <dl>
+    <dt>What</dt><dd>Walnut with visible grain on the desk. Sensible roughness and metalness on every other part (metal, matte plastic, rubber, mat).</dd>
+    <dt>Why</dt><dd>The desk is the biggest surface on screen and now reads as a blank sheet. These textures feed the bake, so they are not thrown away.</dd>
+    <dt>How</dt><dd>Download a CC0 walnut set (colour, roughness, normal, 2K) and set it on the desk in Blender, with the OpenGL normal map. Review each material in Blender. Record every source in <code>LICENSES.md</code>.</dd>
+  </dl>
+</section>
+
+<section class="step">
+  <header><span class="num">04</span><h3>Remove sub-pixel geometry, bevel edges</h3><span class="pill need">use</span></header>
+  <dl>
+    <dt>What</dt><dd>Replace the 78 monitor vents, the ribbed stand base, keycap gaps and tiny light-bar icons with textures. Add a 2-segment bevel (0.3 to 1 mm) to hard edges.</dd>
+    <dt>Why</dt><dd>This is the real fix for the shimmer on the stand and keyboard. A bevel catches light and removes the one-pixel stair-step on silhouettes. The same work builds the low-poly meshes for the bake.</dd>
+    <dt>How</dt><dd>Do it in Blender, on a low-poly copy of each object. Keep the originals. Bake the removed detail back onto the low-poly mesh in step 06, so the look stays. Update any code that looks up named parts.</dd>
+  </dl>
+</section>
+
+<p class="part">PART B · THE PILOT BAKE (the deciding step)</p>
+
+<section class="step">
+  <header><span class="num">05</span><h3>Blender scene for the bake</h3><span class="pill need">use</span></header>
+  <dl>
+    <dt>What</dt><dd>One <code>.blend</code> with the desk and monitor first. A high-detail copy and a low-poly copy of each object. A lighting setup that matches the dark theme.</dd>
+    <dt>Why</dt><dd>The bake projects the high-detail look onto the low-poly mesh. The lights in Blender replace every real-time light, including the light bar spot and the monitor glow (screens are made emissive so their light spills onto the desk).</dd>
+    <dt>How</dt><dd>Append from the object <code>.blend</code> files in <code>assets-src/blender/</code>. Never edit the originals. Back up before any automated change.</dd>
+  </dl>
+</section>
+
+<section class="step">
+  <header><span class="num">06</span><h3>Bake, export, compress</h3><span class="pill need">use</span></header>
+  <dl>
+    <dt>What</dt><dd>Cycles bake onto a 2048 atlas (Selected to Active, 512 samples with denoise, 16 px margin). Export a GLB with the atlas UVs as the first UV map.</dd>
+    <dt>Why</dt><dd>This holds the soft shadows, ambient occlusion, bounce light and the light-bar pool on the desk. Start with Glossy off, since baked reflections look wrong when the camera moves.</dd>
+    <dt>How</dt><dd><code>gltf-transform optimize</code> (with <code>--join false</code> if screens must stay separate), then Draco. Atlas to KTX2 (UASTC) at 2048 and 1024, or WebP if <code>toktx</code> is not installed. Run <code>npm run check:assets</code>.</dd>
+  </dl>
+</section>
+
+<section class="step">
+  <header><span class="num">07</span><h3>Load it unlit and compare</h3><span class="pill need">use</span></header>
+  <dl>
+    <dt>What</dt><dd>Show the pilot in the app with <code>MeshBasicMaterial</code> and no lights, and compare against the step 01 stills at the same camera.</dd>
+    <dt>Why</dt><dd>It answers, with a picture, whether baking gives the look you want, before the whole scene is committed.</dd>
+    <dt>How</dt><dd>Clone materials (do not change the cached GLTF). Anisotropy 8. Screens, the terminal and the polaroid stay live. Measure frame time on the RTX and the Iris Xe. <strong>Needs your approval of the look.</strong> Expect this to take longer than a day or two. Treat any estimate as unconfirmed until the first bake renders.</dd>
+  </dl>
+</section>
+
+<section class="step">
+  <header><span class="num">08</span><h3>Decision gate</h3><span class="pill need">you decide</span></header>
+  <dl>
+    <dt>What</dt><dd>Pilot looks right: go to Part C. Pilot disappoints: go to Part D.</dd>
+    <dt>Why</dt><dd>One decision with evidence, instead of guessing.</dd>
+    <dt>How</dt><dd>Look at the stills side by side, at every stop that shows the desk and monitor, and check frame time on the Iris Xe.</dd>
+  </dl>
+</section>
+
+<p class="part">PART C · IF THE PILOT LOOKS RIGHT</p>
+
+<section class="step">
+  <header><span class="num">09</span><h3>Bake the rest, dark theme</h3><span class="pill need">use</span></header>
+  <dl>
+    <dt>What</dt><dd>Keyboard, headphones, pen stand, tablet and stylus, laptop and stand, controller, mouse, polaroid stand. About 12 to 15 draw calls in total, with the static desk in 1 to 3 meshes.</dd>
+    <dt>Why</dt><dd>Consistent look, no real-time lights anywhere, and the cheapest frame.</dd>
+    <dt>How</dt><dd>Same process as steps 05 to 07, one atlas per group (static desk, small objects, controller, mouse, polaroid). Texel density by how close the camera gets. Then delete the real-time lights, the shadow maps, the spotlight, the area light and the lighting code from the scene.</dd>
+  </dl>
+</section>
+
+<section class="step">
+  <header><span class="num">10</span><h3>Light theme bake</h3><span class="pill need">use</span></header>
+  <dl>
+    <dt>What</dt><dd>A second set of atlases for the light theme. The theme change swaps the atlas.</dd>
+    <dt>Why</dt><dd>Baked lighting is frozen, so each theme needs its own bake. The light theme is workbench-only.</dd>
+    <dt>How</dt><dd>Daylight key from the window, softer shadows. Preload the other theme when the browser is idle. Hide the swap with a short fade now; a from-scratch transition effect is the polish in step 12.</dd>
+  </dl>
+</section>
+
+<section class="step">
+  <header><span class="num">11</span><h3>Moving parts, bloom, edges</h3><span class="pill opt">optional</span></header>
+  <dl>
+    <dt>What</dt><dd>A soft contact shadow under the controller, mouse and polaroid (drei <code>ContactShadows</code>, or a baked gradient plane). A small <code>Bloom</code> on the light bar and screens. <code>SMAA</code> only if edges still crawl.</dd>
+    <dt>Why</dt><dd>Moving parts cannot have shadows baked into the floor. Bloom is the one effect baking cannot give, since it needs a lit-looking glow. Both are small costs.</dd>
+    <dt>How</dt><dd><code>@react-three/postprocessing</code> with <code>EffectComposer multisampling={4}</code>, high and medium tiers only. Measure on the Iris Xe and drop anything that breaks the frame budget.</dd>
+  </dl>
+</section>
+
+<section class="step">
+  <header><span class="num">12</span><h3>Polish</h3><span class="pill opt">optional</span></header>
+  <dl>
+    <dt>What</dt><dd>Crisp screen textures (draw the canvases at 2x the on-screen size, with mipmaps and anisotropy 8). A textured wall, a floor, soft depth haze. A custom animated theme transition. Light film grain.</dd>
+    <dt>Why</dt><dd>Screens are what the camera zooms into. A room gives the eye something to compare against.</dd>
+    <dt>How</dt><dd>Wall and floor go into the static atlas. The theme transition is a shader driven by one value in the store, workbench only. Respect <code>prefers-reduced-motion</code>.</dd>
+  </dl>
+</section>
+
+<p class="part">PART D · FALLBACK, ONLY IF THE PILOT DISAPPOINTS</p>
+
+<section class="step">
+  <header><span class="num">13</span><h3>Better real-time lighting</h3><span class="pill fall">fallback</span></header>
+  <dl>
+    <dt>What</dt><dd>Softer key light and tone mapping (try AgX), a key / fill / rim rig, a richer <code>Environment</code> (256 px with more panels, or a small studio HDRI), <code>ContactShadows</code>, <code>SMAA</code> in motion, <code>Bloom</code>, and <code>N8AO</code> on the high tier only.</dd>
+    <dt>Why</dt><dd>It is the best real-time result without baking, but costs frames on weaker GPUs.</dd>
+    <dt>How</dt><dd>Add one effect at a time and measure each on the Iris Xe. Drop ambient occlusion first if the frame goes over budget.</dd>
+  </dl>
+</section>
+
+<p class="part">PART E · FINISH</p>
+
+<section class="step">
+  <header><span class="num">14</span><h3>Verify, then the deferred features</h3><span class="pill need">last</span></header>
+  <dl>
+    <dt>What</dt><dd>Before and after stills at every stop, both themes. Then the features that wait for a finished look: camera shots (keyboard, controller, pen stand), the monitor project crossfade with KTX2 screenshots, hitboxes, tablet tiers, reduced-motion checks.</dd>
+    <dt>Why</dt><dd>A look change is easy to claim and hard to see. The monitor showing your projects is core to the site, so it is delayed, not dropped.</dd>
+    <dt>How</dt><dd>Use <code>audit/harness/</code> on a production build (<code>npm run build</code>, <code>npm run preview</code>). Targets: no frame over 33 ms, p95 under 17 ms on the RTX, a clean scroll on the Iris Xe, no moiré in motion stills. Run <code>npm run lint</code>, <code>npx tsc -b</code> and <code>npm run check:assets</code>. Re-run the stack and diagnostic audits at the end.</dd>
+  </dl>
+</section>
+
+</main>
+</body>
+</html>
