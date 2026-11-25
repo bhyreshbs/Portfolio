@@ -58,7 +58,7 @@ export function Desk({ light }: { light: boolean }) {
  * the live wallpaper is portalled onto it so it follows the panel's 6° tilt. The light bar's
  * diffuser sits at about (0, 0.433, 0.048) in model space; the spotlight hangs just below it.
  */
-export const MONITOR = { position: [0.63, 0, -0.46] as V3, screenW: 0.4766, screenH: 0.2681 };
+const MONITOR = { position: [0.63, 0, -0.46] as V3, screenW: 0.4766, screenH: 0.2681 };
 const BAR_LIGHT: V3 = [0, 0.425, 0.055];
 
 export function Monitor({ shadowMap, light }: { shadowMap: number; light: boolean }) {

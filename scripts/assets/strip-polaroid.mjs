@@ -15,7 +15,7 @@ import { prune } from "@gltf-transform/functions";
 import draco3d from "draco3dgltf";
 
 const root = resolve(import.meta.dirname, "../..");
-const src = join(root, "public/polaroid/polaroid.glb");
+const src = join(root, "assets-src/blender/polaroid/polaroid.glb");
 const out = join(root, "public/models/v2/polaroid.v1.glb");
 const DROP = ["Polaroid_Card", "Polaroid_Photo"];
 

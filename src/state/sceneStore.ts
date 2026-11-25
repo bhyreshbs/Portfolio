@@ -14,7 +14,7 @@ import type { SkillFlag } from "@/utils/skillsTerminal";
 
 /** Camera stops on the page, in order. fix.md Phase 5 adds "keyboard" and "play". */
 export type StopId = "desk" | "about" | "skills" | "work" | "contact";
-export type Theme = "dark" | "light";
+type Theme = "dark" | "light";
 
 interface SceneState {
   /** Section currently in view (set by its ScrollTrigger) */
