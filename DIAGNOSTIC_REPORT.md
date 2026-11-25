@@ -39,15 +39,15 @@ All GLBs are small and Draco-compressed. **None exceed 5 MB, none have textures 
 
 | Model | File size | Triangles | Meshes | Materials | Textures | Compression | Flags |
 |---|---:|---:|---:|---:|---|---|---|
-| `controller/kreo-surge-ultra.glb` | 434 KB | **109,778** | **57** ⚠ | 26 | — | Draco | 29 % of the scene's triangles. `Body.001` alone is 42.5 k; `Back_Label_Note` is 15.9 k for a label underneath. **`KHR_materials_transmission`** on `ABXY_Button` |
+| `controller/controller.glb` | 434 KB | **109,778** | **57** ⚠ | 26 | — | Draco | 29 % of the scene's triangles. `Body.001` alone is 42.5 k; `Back_Label_Note` is 15.9 k for a label underneath. **`KHR_materials_transmission`** on `ABXY_Button` |
 | `laptop/laptop-stand.glb` | 497 KB | 77,373 | **244** ⚠ | 14 | — | Draco | `KHR_materials_anisotropy` |
-| `monitor/lenovo-monitor.glb` | 310 KB | 53,575 | **155** ⚠ | 22 | — | Draco | 78 separate `Vent_*` meshes |
+| `monitor/monitor.glb` | 310 KB | 53,575 | **155** ⚠ | 22 | — | Draco | 78 separate `Vent_*` meshes |
 | `headphones/headphones.glb` | 130 KB | 42,368 | 38 | 10 | — | Draco | sheen and clearcoat (physical material) |
 | `keyboard/keyboard.glb` | 234 KB | 41,569 | **158** ⚠ | 10 | 1 × 512² PNG | Draco | `Knob_logo` is **22,084 tris**, more than half the keyboard |
-| `oneplus-stylo-2.glb` | 30 KB | 13,748 | 6 | 4 | — | Draco | 13.7 k tris for a pen |
-| `portronics-mouse.glb` | 57 KB | 12,852 | 13 | 6 | — | Draco | |
+| `stylus.glb` | 30 KB | 13,748 | 6 | 4 | — | Draco | 13.7 k tris for a pen |
+| `mouse.glb` | 57 KB | 12,852 | 13 | 6 | — | Draco | |
 | `monitor/penstand.glb` | 51 KB | 10,848 | 28 | 11 | — | Draco | |
-| `oneplus-pad-3.glb` | 42 KB | 7,088 | 15 | 9 | — | Draco | |
+| `tablet.glb` | 42 KB | 7,088 | 15 | 9 | — | Draco | |
 | `desk/desk.glb` | 21 KB | 4,104 | 8 | 3 | — | Draco | |
 | `polaroid/polaroid.glb` | 175 KB | 1,010 | 5 | 5 | 1 × 1024² JPEG | Draco | Embedded photo is **downloaded and then thrown away** (`objects.tsx:386` drops it) |
 | **Total** | **~2.0 MB** | **374,796** (measured in scene) | — | 127 unique at runtime | | | |
@@ -115,10 +115,10 @@ The 200 ms stall during the RTX scroll was not attributed. Record it in the DevT
 |---|---|---|---|
 | 1 | **High** | Lighting is fully real-time PBR: 124 lit materials, 6 lights including RectAreaLight and SpotLight, clearcoat/sheen/anisotropy. This drives fill-rate cost (pixel ratio 1 halves GPU time) and causes specular shimmer that MSAA can't fix | `Scene.tsx:471-485`, `objects.tsx:98-120, 223`, every GLB material |
 | 2 | **High** | Anti-aliasing is only good when the camera is still, and only on the `high` tier. In motion, and always on `medium`/`low`, you get bare MSAA, which doesn't touch moiré or specular aliasing | `Scene.tsx:488`, `Scene.tsx:309-318` |
-| 3 | **High** | Sub-pixel repeated geometry (78 monitor vents, dot grille, ribbed stand base, keycap gaps) causes moiré at normal viewing distances | `lenovo-monitor.glb`, `laptop-stand.glb`, `keyboard.glb` |
+| 3 | **High** | Sub-pixel repeated geometry (78 monitor vents, dot grille, ribbed stand base, keycap gaps) causes moiré at normal viewing distances | `monitor.glb`, `laptop-stand.glb`, `keyboard.glb` |
 | 4 | **High** | Non-Chrome browsers and Playwright run on the Iris Xe; the frame monitor then demotes to `lite` (no shadows, no rest AA, native scroll, camera snaps) | Windows GPU preference; `utils/lowEnd.ts:142-150` |
 | 5 | **Medium** | Shadow map redrawn every moving frame for a static scene; 125 meshes cast. Measured cost 1.55 ms/frame | `Scene.tsx:316`, `models.tsx:620-621` |
-| 6 | **Medium** | `KHR_materials_transmission` on one controller button adds a full opaque-scene pre-pass every frame. Measured 0.8 ms (RTX) / 1.5 ms (Iris Xe) | `kreo-surge-ultra.glb` → `ABXY_Button` |
+| 6 | **Medium** | `KHR_materials_transmission` on one controller button adds a full opaque-scene pre-pass every frame. Measured 0.8 ms (RTX) / 1.5 ms (Iris Xe) | `controller.glb` → `ABXY_Button` |
 | 7 | **Medium** | Wasted triangles: controller body 42.5 k, hidden back label 15.9 k, keyboard knob logo 22 k, stylus 13.7 k. About 100 k of 375 k could go with no visible change | GLBs listed |
 | 8 | **Medium** | Every material is `doubleSided`, so there is no back-face culling in either pass | All GLBs (Blender export) |
 | 9 | **Medium** | `high` tier pixel ratio is 1.5 on a 1.25 screen: 44 % more pixels, then a non-integer browser downsample (softness plus shimmer). GPU time is fill-bound (8.4 → 4.8 ms at 1.0) | `Scene.tsx:204` |
@@ -205,8 +205,8 @@ if (mat.transmission) { mat.transmission = 0; mat.transparent = true; mat.opacit
 In Blender: Decimate (Collapse 0.3–0.5) on controller `Body.001`, delete `Back_Label_Note` (it's under the pad and never seen), replace `Knob_logo` (22 k) with a flat disc carrying the existing `Knob_logo_baked` texture, and decimate the stylus to ~2 k. Or try it automatically:
 
 ```bash
-npx @gltf-transform/cli simplify public/controller/kreo-surge-ultra.glb out.glb --ratio 0.4 --error 0.001
-npx @gltf-transform/cli draco out.glb public/controller/kreo-surge-ultra.glb
+npx @gltf-transform/cli simplify public/controller/controller.glb out.glb --ratio 0.4 --error 0.001
+npx @gltf-transform/cli draco out.glb public/controller/controller.glb
 ```
 
 ### F8 (Medium): Back-face culling

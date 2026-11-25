@@ -1,4 +1,4 @@
-"""Signed-distance model of the Xbox-style gamepad shell (body, triggers, bumpers).
+"""Signed-distance model of the gamepad shell (body, triggers, bumpers).
 
 Runs in local Python (numpy only). Writes one float32 grid per part (+inside, -outside,
 metres, clamped to a narrow band) that Blender meshes with its bundled OpenVDB.

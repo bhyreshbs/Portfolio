@@ -10,15 +10,15 @@ Items 24 and 26 count as done because they don't apply: there is no raycasting a
 
 | File | Size | Meshes | Materials | Textures (max px) | Triangles | Compression |
 |---|---:|---:|---:|---|---:|---|
-| `public/controller/kreo-surge-ultra.glb` | 434 KB | 57 | 26 | 0 | 109,778 | Draco |
+| `public/controller/controller.glb` | 434 KB | 57 | 26 | 0 | 109,778 | Draco |
 | `public/laptop/laptop-stand.glb` | 497 KB | 244 | 14 | 0 | 77,373 | Draco |
-| `public/monitor/lenovo-monitor.glb` | 310 KB | 155 | 22 | 0 | 53,575 | Draco |
+| `public/monitor/monitor.glb` | 310 KB | 155 | 22 | 0 | 53,575 | Draco |
 | `public/headphones/headphones.glb` | 130 KB | 38 | 10 | 0 | 42,368 | Draco |
 | `public/keyboard/keyboard.glb` | 234 KB | 158 | 10 | 1 (512², PNG) | 41,569 | Draco |
-| `public/tablet/oneplus-stylo-2.glb` | 30 KB | 6 | 4 | 0 | 13,748 | Draco |
-| `public/mouse/portronics-mouse.glb` | 57 KB | 13 | 6 | 0 | 12,852 | Draco |
+| `public/tablet/stylus.glb` | 30 KB | 6 | 4 | 0 | 13,748 | Draco |
+| `public/mouse/mouse.glb` | 57 KB | 13 | 6 | 0 | 12,852 | Draco |
 | `public/monitor/penstand.glb` | 51 KB | 28 | 11 | 0 | 10,848 | Draco |
-| `public/tablet/oneplus-pad-3.glb` | 42 KB | 15 | 9 | 0 | 7,088 | Draco |
+| `public/tablet/tablet.glb` | 42 KB | 15 | 9 | 0 | 7,088 | Draco |
 | `public/desk/desk.glb` | 21 KB | 8 | 3 | 0 | 4,104 | Draco |
 | `public/polaroid/polaroid.glb` | 175 KB | 5 | 5 | 1 (1024², JPEG) | 1,010 | Draco |
 

@@ -43,3 +43,6 @@ yarn-error.log*
 # vite
 /dist/
 /dist-ssr/
+
+# downloaded source models, kept locally under plain names (all content lives in workbench.blend)
+/assets-src/sources/

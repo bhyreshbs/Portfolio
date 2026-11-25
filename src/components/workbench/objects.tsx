@@ -53,7 +53,7 @@ export function Desk({ light }: { light: boolean }) {
 // ───────────────────────────── Monitor ─────────────────────────────
 
 /*
- * The Blender Lenovo monitor, BenQ ScreenBar included. Its origin is the centre of the base
+ * The Blender monitor, screen bar included. Its origin is the centre of the base
  * on the desk. The panel's `Screen` node is a flat plane facing +z (0.4766 x 0.2681 m, no UVs);
  * the live wallpaper is portalled onto it so it follows the panel's 6° tilt. The light bar's
  * diffuser sits at about (0, 0.433, 0.048) in model space; the spotlight hangs just below it.
@@ -336,7 +336,7 @@ export function MouseAndPad(props: GroupProps) {
 }
 
 /**
- * Kreo Surge Ultra, face up with the grips toward +z. The model's origin is at the top-front
+ * The gamepad, face up with the grips toward +z. The model's origin is at the top-front
  * of the shell (it spans y -0.042 to 0.029 and z -0.110 to 0), so it is lifted and centred.
  */
 export function Controller(props: GroupProps) {
@@ -348,7 +348,7 @@ export function Controller(props: GroupProps) {
 }
 
 /*
- * OnePlus Pad 3 lying screen up; the pen-magnet edge (the top in landscape) is at -z. Origin
+ * The tablet lying screen up; the pen-magnet edge (the top in landscape) is at -z. Origin
  * at its mid-thickness. A blank display read as a black slab in the dark scene, so it shows a
  * dimmed lock screen: the monitor's wallpaper, centre-cropped from 16:9 to the pad's 1.41:1.
  */
@@ -382,7 +382,7 @@ export function Tablet(props: GroupProps) {
   );
 }
 
-/** Stylo 2 lying along x, placed on its own so it can sit anywhere. */
+/** The stylus lying along x, placed on its own so it can sit anywhere. */
 export function Stylus(props: GroupProps) {
   return (
     <group {...props}>

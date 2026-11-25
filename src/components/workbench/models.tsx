@@ -123,17 +123,17 @@ export function GlbModel({ url, shadows = true, ...props }: GlbProps) {
 
 export const MODELS = {
   desk: "/desk/desk.glb",
-  monitor: "/monitor/lenovo-monitor.glb",
+  monitor: "/monitor/monitor.glb",
   penstand: "/monitor/penstand.glb",
   laptop: "/laptop/laptop-stand.glb",
   headphones: "/headphones/headphones.glb",
   keyboard: "/keyboard/keyboard.glb",
-  mouse: "/mouse/portronics-mouse.glb",
+  mouse: "/mouse/mouse.glb",
   // stand only: card and placeholder photo stripped (scripts/assets/strip-polaroid.mjs)
   polaroid: "/models/v2/polaroid.v1.glb",
-  controller: "/controller/kreo-surge-ultra.glb",
-  tablet: "/tablet/oneplus-pad-3.glb",
-  stylus: "/tablet/oneplus-stylo-2.glb",
+  controller: "/controller/controller.glb",
+  tablet: "/tablet/tablet.glb",
+  stylus: "/tablet/stylus.glb",
 } as const;
 
 // Start downloading as soon as this module loads, before the canvas mounts
