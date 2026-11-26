@@ -23,15 +23,16 @@ import {
 } from "react-icons/si";
 import { FaLinkedin } from "react-icons/fa";
 import { VscTerminalPowershell } from "react-icons/vsc";
-import { useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Download, Mail, PenLine, RotateCw, SquareTerminal } from "lucide-react";
+import { ArrowUpRight, Download, Mail, PenLine, RotateCw, Send, SquareTerminal } from "lucide-react";
 import { holdProgress } from "@/utils/scenePath";
 import { SKILL_FLAGS, skillCommand, skillOutput } from "@/utils/skillsTerminal";
 import { useScene } from "@/state/sceneStore";
 import { cn } from "@/utils/cn";
 import { setPerfPreference, usePerfPreference, type PerfPreference } from "@/utils/lowEnd";
 import { ABOUT, CONTACT, GITHUB_REPOS, PROJECTS } from "@/lib/content";
+import { FEEDBACK_MAX, feedbackConfigured, sendFeedback } from "@/lib/feedback";
 
 /*
  * Section panels: the content that sits beside each camera stop. Quiet by design, the
@@ -63,7 +64,7 @@ export function FlipHint() {
   return (
     <p className="flex items-center gap-2 font-mono text-xs text-ink-3">
       {turned ? <PenLine aria-hidden size={14} strokeWidth={1.75} /> : <RotateCw aria-hidden size={14} strokeWidth={1.75} />}
-      {turned ? "The notes on the back of Fig. 1" : "Keep scrolling to turn the photo over"}
+      {turned ? "The notes on the back" : "Keep scrolling to turn the photo over"}
     </p>
   );
 }
@@ -237,6 +238,98 @@ export function WorkPanel() {
         <TextLink href={GITHUB_REPOS}>All repositories on GitHub</TextLink>
       </div>
     </>
+  );
+}
+
+// ───────────────────────────── Feedback ─────────────────────────────
+
+type SendState = "idle" | "sending" | "sent" | "too-soon" | "failed" | "unconfigured";
+
+const SEND_NOTE: Record<SendState, string> = {
+  idle: "",
+  sending: "Sending…",
+  sent: "Sent. Thank you.",
+  "too-soon": "You just sent one. Give it a moment before the next.",
+  failed: "That didn't go through. Try again in a moment.",
+  unconfigured: "Sending is switched off right now.",
+};
+
+/**
+ * The Feedback form. What is typed goes straight into the shared store, and the tablet on the
+ * desk writes it out by hand as it arrives (objects.tsx TabletWithPen), line by line, spaces and
+ * line breaks included.
+ */
+export function FeedbackPanel() {
+  const text = useScene((s) => s.feedback);
+  const [state, setState] = useState<SendState>(feedbackConfigured ? "idle" : "unconfigured");
+  const trap = useRef<HTMLInputElement>(null);
+
+  const edit = (value: string) => {
+    // the store wakes the 3D scene (it re-draws on any change), so the pen starts moving at once
+    useScene.getState().set({ feedback: value.slice(0, FEEDBACK_MAX), feedbackAt: performance.now() });
+    if (state !== "sending" && state !== "unconfigured") setState("idle");
+  };
+
+  const send = async () => {
+    const message = useScene.getState().feedback;
+    if (!message.trim() || state === "sending") return;
+    if (trap.current?.value) {
+      // a bot filled the hidden field: look like it worked, send nothing
+      useScene.getState().set({ feedback: "", feedbackAt: performance.now() });
+      setState("sent");
+      return;
+    }
+    setState("sending");
+    const result = await sendFeedback(message);
+    setState(result);
+    if (result === "sent") useScene.getState().set({ feedback: "", feedbackAt: performance.now() });
+  };
+
+  const empty = text.trim().length === 0;
+  const canSend = !empty && state !== "sending" && state !== "unconfigured";
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+      className="space-y-3"
+    >
+      <label htmlFor="feedback-text" className="sr-only">
+        Your feedback
+      </label>
+      <textarea
+        id="feedback-text"
+        value={text}
+        onChange={(e) => edit(e.target.value)}
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+            e.preventDefault();
+            void send();
+          }
+        }}
+        maxLength={FEEDBACK_MAX}
+        rows={6}
+        placeholder="Write here and watch the tablet"
+        className="block w-full resize-none rounded-[12px] border border-ink/10 bg-raised px-4 py-3 text-[15px] leading-relaxed text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none"
+      />
+      {/* honeypot: people never see or fill this */}
+      <input ref={trap} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
+      <div className="flex items-center justify-between gap-4">
+        <span className="font-mono text-xs text-ink-3" aria-live="polite">
+          {SEND_NOTE[state] || `${text.length} / ${FEEDBACK_MAX}`}
+        </span>
+        <button
+          type="submit"
+          disabled={!canSend}
+          className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-accent px-4 text-[14px] font-medium text-[#1a1208] transition-opacity duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Send aria-hidden size={15} strokeWidth={2} />
+          Send
+        </button>
+      </div>
+    </form>
   );
 }
 

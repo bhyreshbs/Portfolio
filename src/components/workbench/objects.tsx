@@ -1,134 +1,59 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
-import { RoundedBox, useTexture } from "@react-three/drei";
-import { createPortal, useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { holdProgress, pathProgress, stopIndex } from "@/utils/scenePath";
 import { markSceneDirty, useScene } from "@/state/sceneStore";
 import { skillCommand, skillOutput, type SkillFlag } from "@/utils/skillsTerminal";
-import {
-  captionTexture,
-  polaroidBackTexture,
-  terminalScreen,
-  TERM_COLORS,
-  type TermLine,
-  wallpaperTexture,
-} from "./textures";
-import { GlbModel, MODELS, useGlb } from "./models";
+import { handwritingScreen, terminalScreen, TERM_COLORS, type TermLine, wallpaperTexture } from "./textures";
+import { MODELS, useBaked, useScreenGeometry } from "./models";
+import { CARD, STYLUS, TABLET_SCREEN, type V3 } from "./layout";
 
 /*
- * Bhyresh's desk, rebuilt. Units are metres, the desktop surface is y = 0 and +z points at
- * the viewer. Everything is modelled at real-world size so the light falls on it believably.
+ * Bhyresh's desk, baked in Blender (scripts/assets/bake.py): the room, the desk and everything on
+ * it arrive as three unlit meshes whose lighting (the monitor's bar, the screens' glow, the
+ * shadows) is already in their textures. Units are metres, the desktop is y = 0, +z points at the
+ * viewer. Only what moves or shows live content is separate:
+ *   - the monitor, laptop and tablet displays (screens.glb: canvas textures drawn here),
+ *   - the stylus (lifts off the desk to write feedback on the tablet),
+ *   - the polaroid card (is picked up and turned over at the About stop).
  */
 
-type V3 = [number, number, number];
-type GroupProps = React.ComponentProps<"group">;
-
-RectAreaLightUniformsLib.init();
-
-// ───────────────────────────── Room ─────────────────────────────
-
-// The Blender desk is 1.4 x 0.6 m with the floor at y = 0 and the top at 0.755 m. It is scaled
-// up so the whole set (x 0 to 1.7) sits on it, centred under that set, and
-// dropped so its top is at the scene's y = 0.
-const DESK_SCALE = 1.5;
-const DESK_TOP = 0.755; // Desk_Top node sits at 0.725 and is 0.03 thick
-
-export function Desk({ light }: { light: boolean }) {
+/** The set itself: room + desk + chargers, the tech on the desk, and the loose items. */
+export function BakedDesk() {
+  const env = useBaked(MODELS.env);
+  const tech = useBaked(MODELS.tech);
+  const items = useBaked(MODELS.items);
   return (
-    <group>
-      <GlbModel
-        url={MODELS.desk}
-        position={[0.95, -DESK_TOP * DESK_SCALE, -0.15]}
-        scale={DESK_SCALE}
-      />
-      <mesh position={[0, 1.2, -0.78]} receiveShadow>
-        <planeGeometry args={[8, 3.2]} />
-        <meshStandardMaterial color={light ? "#d9d1c3" : "#2c2722"} roughness={0.95} />
-      </mesh>
-    </group>
+    <>
+      <primitive object={env} />
+      <primitive object={tech} />
+      <primitive object={items} />
+    </>
   );
 }
 
 // ───────────────────────────── Monitor ─────────────────────────────
 
-/*
- * The Blender monitor, screen bar included. Its origin is the centre of the base
- * on the desk. The panel's `Screen` node is a flat plane facing +z (0.4766 x 0.2681 m, no UVs);
- * the live wallpaper is portalled onto it so it follows the panel's 6° tilt. The light bar's
- * diffuser sits at about (0, 0.433, 0.048) in model space; the spotlight hangs just below it.
- */
-const MONITOR = { position: [0.63, 0, -0.46] as V3, screenW: 0.4766, screenH: 0.2681 };
-const BAR_LIGHT: V3 = [0, 0.425, 0.055];
+/** The exported screens have their UVs running top to bottom (glTF); canvas textures run bottom to top. */
+function flipV<T extends THREE.Texture>(t: T): T {
+  t.repeat.set(1, -1);
+  t.offset.set(0, 1);
+  return t;
+}
 
-export function Monitor({ shadowMap, light }: { shadowMap: number; light: boolean }) {
-  const model = useGlb(MODELS.monitor, { keep: ["Screen"] });
-  const screen = useMemo(() => model.getObjectByName("Screen") ?? null, [model]);
-  const wallpaper = useMemo(() => wallpaperTexture(), []);
-  const { screenW: W, screenH: H } = MONITOR;
-
-  const glow = useRef<THREE.RectAreaLight>(null);
-  const bar = useRef<THREE.SpotLight>(null);
-  const barTarget = useMemo(() => {
-    const o = new THREE.Object3D();
-    o.position.set(0.05, 0, 0.26);
-    return o;
-  }, []);
-  useEffect(() => {
-    // aim the screen's glow forward and down onto the desk, in the screen's own frame
-    glow.current?.lookAt(glow.current.localToWorld(new THREE.Vector3(0, -0.2, 1)));
-    if (bar.current) bar.current.target = barTarget;
-  }, [barTarget, screen]);
-
+/** The monitor's picture: a desert at sunset, drawn once on a canvas (16:9, like the panel). */
+export function MonitorScreen() {
+  const geometry = useScreenGeometry("screen_monitor");
+  const wallpaper = useMemo(() => flipV(wallpaperTexture()), []);
+  if (!geometry) return null;
   return (
-    <group position={MONITOR.position} rotation={[0, -0.06, 0]}>
-      <primitive object={barTarget} />
-      <primitive object={model} />
-      {screen &&
-        createPortal(
-          <>
-            {/* 1 mm inset so the square corners stay inside the GLB's rounded glass */}
-            <mesh position={[0, 0, 0.0004]}>
-              <planeGeometry args={[W - 0.002, H - 0.002]} />
-              <meshBasicMaterial map={wallpaper} toneMapped={false} />
-            </mesh>
-            {/* the wallpaper's light on the desk */}
-            <rectAreaLight ref={glow} width={W} height={H} color="#ffcf9e" intensity={light ? 1.5 : 3} position={[0, 0, 0.01]} />
-          </>,
-          screen,
-        )}
-
-      {/* Light bar: a warm pool thrown forward onto the desk */}
-      <group position={BAR_LIGHT}>
-        <spotLight
-          ref={bar}
-          position={[0, 0, 0]}
-          color="#ffd29c"
-          intensity={light ? 1.2 : 3}
-          angle={1.05}
-          penumbra={0.9}
-          distance={3}
-          decay={2}
-          castShadow={shadowMap > 0}
-          shadow-mapSize={[shadowMap || 512, shadowMap || 512]}
-          shadow-bias={-0.0004}
-          shadow-normalBias={0.01}
-          shadow-camera-near={0.03}
-          shadow-camera-far={2.5}
-        />
-      </group>
-    </group>
+    <mesh geometry={geometry}>
+      <meshBasicMaterial map={wallpaper} toneMapped={false} />
+    </mesh>
   );
 }
 
-// ─────────────────────── Laptop on a stand ───────────────────────
-
-/*
- * The Blender laptop on its stand, as one model with its origin at the centre of the stand's
- * base. The lid's `Screen` node is a 0.3446 x 0.2154 m plane (16:10, like the terminal canvas)
- * with no UVs, so the live terminal is portalled onto it.
- */
-const LAPTOP_SCREEN = { w: 0.3446, h: 0.2154 };
+// ─────────────────────── Laptop terminal ───────────────────────
 
 /** Output of the skills command as terminal lines: a comment per group, then its skills. */
 function skillLines(flag: SkillFlag): TermLine[] {
@@ -163,17 +88,19 @@ const SCROLL_SPAN = 0.6;
 const REDRAW_INTERVAL = 1 / 30;
 
 /**
- * Laptop raised on an aluminium stand, a terminal open on screen.
- * At the Skills stop the terminal runs the skills command (flag chosen in the Skills panel):
- * it types the command, then prints the output line by line. On arrival the run follows
- * the scroll through the stop's hold, and also plays on by itself, whichever is further
- * along, so stopping never leaves it half printed. A flag picked in the panel re-runs it on
- * its own. Away from the stop it shows its idle session.
+ * The laptop's screen: a terminal. At the Skills stop it runs the skills command (flag chosen in
+ * the Skills panel): it types the command, then prints the output line by line. On arrival the run
+ * follows the scroll through the stop's hold, and also plays on by itself, whichever is further
+ * along, so stopping never leaves it half printed. A flag picked in the panel re-runs it on its
+ * own. Away from the stop it shows its idle session.
  */
-export function LaptopOnStand(props: GroupProps) {
-  const model = useGlb(MODELS.laptop, { keep: ["Screen"] });
-  const screenNode = useMemo(() => model.getObjectByName("Screen") ?? null, [model]);
-  const screen = useMemo(() => terminalScreen(), []);
+export function LaptopScreen() {
+  const geometry = useScreenGeometry("screen_laptop");
+  const screen = useMemo(() => {
+    const s = terminalScreen();
+    flipV(s.texture);
+    return s;
+  }, []);
 
   const run = useRef({
     active: false,
@@ -236,243 +163,247 @@ export function LaptopOnStand(props: GroupProps) {
     }
     if (shown < output.length || typed !== r.typed || shown !== r.shown) state.invalidate();
   });
+
+  if (!geometry) return null;
   return (
-    <group {...props}>
-      <primitive object={model} />
-      {screenNode &&
-        createPortal(
-          // The GLB screen is a plane in its node's x-z, facing -y with +z up the lid; turn
-          // the terminal plane (x-y, facing +z) onto it and sit it just in front.
-          <group rotation={[Math.PI / 2, 0, 0]} position={[0, -0.0003, 0]}>
-            <mesh>
-              <planeGeometry args={[LAPTOP_SCREEN.w - 0.002, LAPTOP_SCREEN.h - 0.002]} />
-              <meshBasicMaterial map={screen.texture} toneMapped={false} />
-            </mesh>
-            {/* the terminal's faint light; far enough out not to burn a spot on the palm rest */}
-            <pointLight position={[0, 0, 0.25]} color="#b8c6ff" intensity={0.025} distance={0.7} decay={2} />
-          </group>,
-          screenNode,
-        )}
-    </group>
+    <mesh geometry={geometry}>
+      <meshBasicMaterial map={screen.texture} toneMapped={false} />
+    </mesh>
   );
 }
 
-// ───────────────────────────── Desk props ─────────────────────────────
-/*
- * Blender models placed as they are. Each sits with its lowest point on the desk (y = 0) and
- * its front toward +z unless noted; the offsets below correct models whose origin is elsewhere.
- */
+// ───────────────────────────── Tablet and stylus ─────────────────────────────
 
 /*
- * Over-ear headphones, resting the way flat-folding ANC headphones do on a desk: each ear cup
- * swivelled 90° on its yoke so both pads face the same way, then the set laid down pads-first
- * with the headband flat behind. (The model is built upright, standing on its cup rims, which
- * no real pair does.) Every part is a sibling in the GLB, so the cup assemblies are gathered
- * by name onto a pivot at each hinge.
+ * The display is the Feedback page: ruled paper on which the stylus writes whatever the
+ * visitor types, as they type it (textures.ts handwritingScreen). The stylus rests on the desk
+ * until the camera reaches the Feedback stop, then lifts onto the page, follows the end of the
+ * writing, touches down while words are being written and hovers when the visitor pauses.
  */
-const CUP_PARTS = /^(Arm|Baffle|Cup_Accent|Cup_Plate|Cup_Shell|Ear_Pad|Hinge|Mic)_([LR])/;
-// Controls and ports on the cups carry no side suffix: the jack is on the left, the rest right
-const CUP_CONTROLS: Record<string, "L" | "R"> = {
-  Jack_Hole: "L",
-  Jack_Ring: "L",
-  ANC_Button: "R",
-  Power_Button: "R",
-  Status_LED: "R",
-  USB_C_Bezel: "R",
-  USB_C_Port: "R",
-};
-const HINGE_X = 0.0805; // yoke axis, either side of centre
-const LAY_DOWN = -Math.PI / 2; // about x: headband falls back (-z), pads end up facing down
+const PAGE_PX = { w: 1280, h: 907 }; // handwritingScreen's canvas
+const PAGE_LIFT = 0.0006; // the nib rests this far above the glass
+const HOVER = 0.016; // how far above the page the nib waits while the visitor pauses
+const v3 = (a: V3) => new THREE.Vector3(a[0], a[1], a[2]);
 
-function foldHeadphones(root: THREE.Object3D) {
-  root.updateMatrixWorld(true);
-  const set = root.getObjectByName("Headphones_Root") ?? root; // the parts' common parent
-  for (const side of ["L", "R"] as const) {
-    const pivot = new THREE.Group();
-    pivot.position.set(side === "L" ? -HINGE_X : HINGE_X, 0, 0);
-    set.add(pivot);
-    pivot.updateMatrixWorld(true);
-    const parts = set.children.filter((o) => CUP_PARTS.exec(o.name)?.[2] === side || CUP_CONTROLS[o.name] === side);
-    parts.forEach((o) => pivot.attach(o));
-    // pads face +x (left cup) and -x (right cup); turn both to face -z, which points down once laid
-    pivot.rotation.y = side === "L" ? Math.PI / 2 : -Math.PI / 2;
-  }
-  // how far to lift the laid-down set so its lowest point sits on the desk
-  const probe = new THREE.Group();
-  probe.rotation.x = LAY_DOWN;
-  probe.add(root);
-  probe.updateMatrixWorld(true);
-  root.userData.lift = -new THREE.Box3().setFromObject(root).min.y;
-  probe.remove(root);
-  root.updateMatrixWorld(true);
-}
-
-export function Headphones(props: GroupProps) {
-  const model = useGlb(MODELS.headphones, { pose: foldHeadphones });
-  return (
-    <group {...props}>
-      <group position={[0, (model.userData.lift as number) ?? 0, 0]} rotation={[LAY_DOWN, 0, 0]}>
-        <primitive object={model} />
-      </group>
-    </group>
-  );
-}
-
-/** 75% keyboard, knob at the back right (origin at the centre of the base). */
-export function Keyboard(props: GroupProps) {
-  return <GlbModel url={MODELS.keyboard} {...props} />;
-}
-
-/** Cloth pad with the white mouse on it; the mouse's front (wheel end) faces -z. */
-export function MouseAndPad(props: GroupProps) {
-  return (
-    <group {...props}>
-      <RoundedBox args={[0.32, 0.003, 0.25]} radius={0.0015} smoothness={2} position={[0, 0.0015, 0]} receiveShadow>
-        <meshStandardMaterial color="#1c1b1e" roughness={0.95} />
-      </RoundedBox>
-      <GlbModel url={MODELS.mouse} position={[0.05, 0.003, 0.02]} rotation={[0, -0.15, 0]} />
-    </group>
-  );
-}
-
-/**
- * The gamepad, face up with the grips toward +z. The model's origin is at the top-front
- * of the shell (it spans y -0.042 to 0.029 and z -0.110 to 0), so it is lifted and centred.
- */
-export function Controller(props: GroupProps) {
-  return (
-    <group {...props}>
-      <GlbModel url={MODELS.controller} position={[0, 0.0422, 0.055]} />
-    </group>
-  );
-}
-
-/*
- * The tablet lying screen up; the pen-magnet edge (the top in landscape) is at -z. Origin
- * at its mid-thickness. A blank display read as a black slab in the dark scene, so it shows a
- * dimmed lock screen: the monitor's wallpaper, centre-cropped from 16:9 to the pad's 1.41:1.
- */
-const TABLET_DISPLAY = { w: 0.2736, h: 0.1938 };
-
-export function Tablet(props: GroupProps) {
-  const model = useGlb(MODELS.tablet, { keep: ["Pad_Display"] });
-  const display = useMemo(() => model.getObjectByName("Pad_Display") ?? null, [model]);
-  const lock = useMemo(() => {
-    const t = wallpaperTexture();
-    const share = TABLET_DISPLAY.w / TABLET_DISPLAY.h / (16 / 9);
-    t.repeat.set(share, 1);
-    t.offset.set((1 - share) / 2, 0);
-    return t;
+export function TabletWithPen() {
+  const geometry = useScreenGeometry("screen_tablet");
+  const hand = useMemo(() => {
+    const h = handwritingScreen();
+    flipV(h.texture);
+    return h;
   }, []);
+  const pen = useBaked(MODELS.stylus);
+  const penGroup = useRef<THREE.Group>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const mem = useRef({
+    shown: 0, // characters written so far (fractional: the one being written is part-inked)
+    appear: 0, // 0 = pen on the desk, 1 = pen at the page
+    touch: 0, // 0 = hovering, 1 = nib on the page
+    nx: 0,
+    ny: 0,
+    drawnText: "\u0000",
+    scrolling: false,
+    font: "cursive",
+    fontDirty: true,
+    started: false,
+  });
+  // the page's axes and the pen's rest pose, built once
+  const fixed = useMemo(() => {
+    const right = v3(TABLET_SCREEN.right);
+    const up = v3(TABLET_SCREEN.up);
+    const normal = v3(TABLET_SCREEN.normal);
+    // nib → tail: up off the page, leaning back over the writer's right hand (the writer sits at the bottom of the page)
+    const tail = right.clone().multiplyScalar(0.62).addScaledVector(normal, 0.75).addScaledVector(up, -0.22).normalize();
+    return {
+      right,
+      up,
+      normal,
+      tail,
+      center: v3(TABLET_SCREEN.center),
+      restPos: v3(STYLUS.position),
+      restQ: new THREE.Quaternion(...STYLUS.quaternion),
+    };
+  }, []);
+  // scratch objects reused every frame
+  const tmp = useRef({
+    nib: new THREE.Vector3(),
+    origin: new THREE.Vector3(),
+    x: new THREE.Vector3(),
+    y: new THREE.Vector3(),
+    z: new THREE.Vector3(),
+    m: new THREE.Matrix4(),
+    writeQ: new THREE.Quaternion(),
+  });
+
+  // the handwriting font (Caveat, --font-hand) is loaded lazily: redraw once it is there
+  useEffect(() => {
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-hand").trim();
+    if (!family) return;
+    document.fonts
+      .load(`66px ${family}`)
+      .then(() => {
+        mem.current.font = family;
+        mem.current.fontDirty = true;
+        invalidate();
+      })
+      .catch(() => {});
+  }, [invalidate]);
+
+  useFrame((state, dt) => {
+    const m = mem.current;
+    const t = tmp.current;
+    const step = Math.min(dt, 0.25); // real time: a slow frame must not slow the pen down
+    const { feedback: text, feedbackAt } = useScene.getState();
+    const k = stopIndex("feedback");
+
+    // 1. is the camera at the Feedback stop? (the pen only comes out for it)
+    const at = k >= 0 && Math.abs(pathProgress() - k) < 0.45 ? 1 : 0;
+    const appearBefore = m.appear;
+    m.appear += (at - m.appear) * (1 - Math.exp(-step * 4.5));
+    if (Math.abs(at - m.appear) < 0.002) m.appear = at;
+
+    // 2. write: the stylus catches up with the typing. A burst of text (a paste) is written
+    // faster, so the page is never far behind; deleting clears the ink at once.
+    const length = hand.length(text);
+    if (m.shown > length) m.shown = length;
+    let writing = false;
+    if (m.shown < length && m.appear > 0.5) {
+      const speed = Math.max(18, (length - m.shown) * 3.2); // characters per second
+      m.shown = Math.min(length, m.shown + speed * step);
+      writing = true;
+    } else if (m.shown < length) {
+      m.shown = length; // text that was already there while the pen was away is simply on the page
+    }
+
+    // 3. redraw the page when something about it changed
+    const changed = writing || m.scrolling || text !== m.drawnText || m.fontDirty;
+    const tip = hand.draw(text, m.shown, m.font, changed ? step : 0, changed);
+    if (changed) {
+      m.scrolling = tip.scrolling;
+      m.drawnText = text;
+      m.fontDirty = false;
+      markSceneDirty();
+    }
+    if (!m.started) {
+      m.nx = tip.x;
+      m.ny = tip.y;
+      m.started = true;
+    }
+    // the nib follows the end of the writing, quickly but not in jumps
+    const follow = 1 - Math.exp(-step * 28);
+    m.nx += (tip.x - m.nx) * follow;
+    m.ny += (tip.y - m.ny) * follow;
+
+    // 4. the pen: on the desk, or at the page
+    const pausing = performance.now() - feedbackAt > 700;
+    const wantTouch = m.appear > 0.6 && (writing || !pausing) && length > 0 ? 1 : 0;
+    m.touch += (wantTouch - m.touch) * (1 - Math.exp(-step * 16));
+
+    const group = penGroup.current;
+    if (group) {
+      const a = m.appear * m.appear * (3 - 2 * m.appear);
+      // nib position on the page (canvas pixels -> metres along the page's right/up), lifted off the glass
+      const jitter = m.touch > 0.5 && writing ? Math.sin(state.clock.elapsedTime * 63) * 0.00035 : 0;
+      const fx = (m.nx / PAGE_PX.w - 0.5) * TABLET_SCREEN.width + jitter;
+      const fy = (0.5 - m.ny / PAGE_PX.h) * TABLET_SCREEN.height + jitter;
+      t.nib
+        .copy(fixed.center)
+        .addScaledVector(fixed.right, fx)
+        .addScaledVector(fixed.up, fy)
+        .addScaledVector(fixed.normal, PAGE_LIFT + (1 - m.touch) * HOVER);
+      t.origin.copy(t.nib).addScaledVector(fixed.tail, STYLUS.halfLength);
+      // orientation: the pen's x axis runs tail → nib, with its y kept roughly up
+      t.x.copy(fixed.tail).negate();
+      t.y.set(0, 1, 0).addScaledVector(t.x, -t.x.y).normalize();
+      t.z.crossVectors(t.x, t.y);
+      t.writeQ.setFromRotationMatrix(t.m.makeBasis(t.x, t.y, t.z));
+
+      group.position.copy(fixed.restPos).lerp(t.origin, a);
+      group.position.y += Math.sin(Math.PI * a) * 0.07; // lifted off the desk, not dragged along it
+      group.quaternion.copy(fixed.restQ).slerp(t.writeQ, a);
+      if (a !== appearBefore || writing) markSceneDirty();
+    }
+
+    // keep drawing while anything is still moving
+    const settled =
+      Math.abs(m.appear - at) < 0.002 && Math.abs(m.touch - wantTouch) < 0.002 && !writing && !m.scrolling;
+    if (!settled) state.invalidate();
+  });
+
   return (
-    <group {...props}>
-      <group position={[0, 0.0055, 0]}>
-        <primitive object={model} />
-        {display &&
-          createPortal(
-            // just above the cover glass, facing up, top of the image toward -z
-            <mesh position={[0, 0.0004, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-              <planeGeometry args={[TABLET_DISPLAY.w, TABLET_DISPLAY.h]} />
-              <meshBasicMaterial map={lock} color="#6b6b6b" toneMapped={false} />
-            </mesh>,
-            display,
-          )}
+    <>
+      {geometry && (
+        <mesh geometry={geometry}>
+          <meshBasicMaterial map={hand.texture} color="#b9b9b9" toneMapped={false} />
+        </mesh>
+      )}
+      <group ref={penGroup} position={STYLUS.position} quaternion={STYLUS.quaternion}>
+        <primitive object={pen} />
       </group>
-    </group>
+    </>
   );
-}
-
-/** The stylus lying along x, placed on its own so it can sit anywhere. */
-export function Stylus(props: GroupProps) {
-  return (
-    <group {...props}>
-      <GlbModel url={MODELS.stylus} position={[0, 0.0044, 0]} />
-    </group>
-  );
-}
-
-/** Wire-mesh pen cup with pens and pencils (origin at the centre of its base). */
-export function PenStand(props: GroupProps) {
-  return <GlbModel url={MODELS.penstand} {...props} />;
 }
 
 // ───────────────────────────── Polaroid ─────────────────────────────
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-
-// The polaroid's photo: fetched with the models, so the scene is ready in one go (fix.md 2.1)
-const PROFILE_PHOTO = "/media/profile.webp";
-useTexture.preload(PROFILE_PHOTO);
 const smooth01 = (x: number) => x * x * (3 - 2 * x);
 
 /**
- * Fig. 1: a polaroid of Bhyresh, leaning back on its own stand.
+ * How far, and which way, the card comes up off its stand at the About stop: 7 cm along the line
+ * from the card to the About camera (see POSES.about in Scene.tsx), so it comes toward the viewer.
+ */
+export const CARD_LIFT: V3 = [-0.02, 0.0206, 0.0644];
+
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
+const AXIS_Z = new THREE.Vector3(0, 0, 1);
+
+/**
+ * The polaroid of Bhyresh, leaning back on its own stand (the stand is part of the baked set).
  *
  * At the About stop it comes alive: as the camera arrives it lifts off the desk and turns
  * to face the viewer, as if picked up; scrolling on through the stop's hold turns it over
- * to show the notes written on the back. Both follow the camera path (utils/scenePath).
+ * to show the notes written on the back. Both follow the camera path (utils/scenePath). The
+ * photo, the paper and the notes are all in the card's texture (scripts/assets/polaroid-card.py).
  */
-export function Polaroid(props: GroupProps) {
-  // The Blender stand (backing board, strut, hinge tape). Its own card and placeholder photo
-  // are stripped from the file (scripts/assets/strip-polaroid.mjs): the card here is code, so it
-  // can carry the real photo, the notes on the back and the pick-up-and-flip motion.
-  const stand = useGlb(MODELS.polaroid, { pose: fadeableStand });
-  // The stand's meshes, faded out while the card is held up (see fadeableStand)
-  const standMeshes = useRef<THREE.Mesh[]>([]);
-  useEffect(() => {
-    const meshes: THREE.Mesh[] = [];
-    stand.traverse((o) => (o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh));
-    standMeshes.current = meshes;
-  }, [stand]);
-  const photo = useTexture(PROFILE_PHOTO);
-  const caption = useMemo(() => captionTexture(), []);
-  const back = useMemo(() => polaroidBackTexture(), []);
-  const invalidate = useThree((s) => s.invalidate);
-  const cropped = useMemo(() => {
-    const t = photo.clone();
-    t.colorSpace = THREE.SRGBColorSpace;
-    // The source is 683×1024 with Bhyresh's face at about x 0.40–0.58 and y 0.37–0.53 from
-    // the top. Take a square 379 px on a side, centred on the face, from just above the head
-    // (0.33) to mid-chest (0.70). Texture offsets are measured from the bottom edge.
-    t.repeat.set(379 / 683, 379 / 1024);
-    t.offset.set(0.2125, 1 - 0.7);
-    t.anisotropy = 8; // seen at a slant on the desk (three clamps to what the GPU supports)
-    t.needsUpdate = true;
-    return t;
-  }, [photo]);
-
-  // Redraw the back in the handwriting font once it has loaded
-  useEffect(() => {
-    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-hand").trim();
-    if (!family) return;
-    document.fonts
-      .load(`64px ${family}`)
-      .then(() => {
-        back.draw(family);
-        markSceneDirty();
-        invalidate();
-      })
-      .catch(() => {});
-  }, [back, invalidate]);
-
-  const card = useRef<THREE.Group>(null);
+export function Polaroid() {
+  const card = useBaked(MODELS.card);
+  const group = useRef<THREE.Group>(null);
   const motion = useRef({ lift: 0, flip: 0 });
+  const q = useMemo(
+    () => ({
+      rest: new THREE.Quaternion(...CARD.quaternion),
+      rx: new THREE.Quaternion(),
+      ry: new THREE.Quaternion(),
+      rz: new THREE.Quaternion(),
+    }),
+    [],
+  );
+
   useFrame((state, dt) => {
     const k = stopIndex("about");
-    if (k < 0 || !card.current) return;
+    if (k < 0 || !group.current) return;
     const lift = smooth01(clamp01(1 - Math.abs(pathProgress() - k) / 0.5));
-    const flip = smooth01(clamp01((holdProgress("about") - 0.15) / 0.35));
+    // turned over during the hold; set back down (the right way up) as the camera leaves
+    const flip = smooth01(clamp01((holdProgress("about") - 0.15) / 0.35)) * clamp01(lift * 2);
     const m = motion.current;
     const ease = 1 - Math.exp(-Math.min(dt, 1 / 30) * 5); // capped: see the camera rig
     m.lift += (lift - m.lift) * ease;
     m.flip += (flip - m.flip) * ease;
 
-    // picked up: drawn straight toward the About camera (so the card, being larger than the
-    // stand's board, keeps it hidden), a little more upright, slightly askew
-    card.current.position.set(0, CARD_REST[1] + m.lift * LIFT[1], CARD_REST[2] + m.lift * LIFT[2]);
-    card.current.rotation.set(-CARD_TILT + m.lift * 0.1, m.flip * Math.PI, -m.lift * 0.06);
-    // the stand fades as the card comes up, so turning the card never shows a dark board behind it
-    fadeStand(standMeshes.current, 1 - m.lift);
+    // picked up: drawn toward the About camera, a little more upright, slightly askew; then turned over
+    // about its own upright axis. (rest * Rx * Ry * Rz: the turn happens in the card's own frame.)
+    group.current.position.set(
+      CARD.position[0] + m.lift * CARD_LIFT[0],
+      CARD.position[1] + m.lift * CARD_LIFT[1],
+      CARD.position[2] + m.lift * CARD_LIFT[2],
+    );
+    group.current.quaternion
+      .copy(q.rest)
+      .multiply(q.rx.setFromAxisAngle(AXIS_X, m.lift * 0.1))
+      .multiply(q.ry.setFromAxisAngle(AXIS_Y, m.flip * Math.PI))
+      .multiply(q.rz.setFromAxisAngle(AXIS_Z, -m.lift * 0.06));
     if (Math.abs(lift - m.lift) > 1e-4 || Math.abs(flip - m.flip) > 1e-4) {
       markSceneDirty();
       state.invalidate();
@@ -480,66 +411,8 @@ export function Polaroid(props: GroupProps) {
   });
 
   return (
-    <group {...props}>
-      <primitive object={stand} />
-      <group ref={card} rotation={[-CARD_TILT, 0, 0]} position={CARD_REST}>
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[CARD_W, CARD_H, 0.0015]} />
-          <meshStandardMaterial color="#f4f1ea" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, IMG_Y, 0.0009]}>
-          <planeGeometry args={[IMG, IMG]} />
-          <meshStandardMaterial map={cropped} roughness={0.4} />
-        </mesh>
-        <mesh position={[0, IMG_Y - IMG / 2 - 0.0105, 0.0009]}>
-          <planeGeometry args={[IMG, 0.019]} />
-          <meshStandardMaterial map={caption} roughness={0.9} />
-        </mesh>
-        {/* the back, with notes in ink */}
-        <mesh position={[0, 0, -0.0009]} rotation={[0, Math.PI, 0]}>
-          <planeGeometry args={[CARD_W, CARD_H]} />
-          <meshStandardMaterial map={back.texture} roughness={0.9} />
-        </mesh>
-      </group>
+    <group ref={group} position={CARD.position} quaternion={CARD.quaternion}>
+      <primitive object={card} />
     </group>
   );
 }
-
-// Real instant-film proportions: 88 × 107 mm card, 79 mm square image, wide bottom border
-const CARD_W = 0.088;
-const CARD_H = 0.107;
-const IMG = 0.079;
-const IMG_Y = CARD_H / 2 - 0.006 - IMG / 2; // 6 mm top border
-// At rest the card leans back 12° against the stand's board, bottom edge on the desk at z = 0
-// (the GLB card's place): centre half a card up the slope, nudged back by half its thickness.
-const CARD_TILT = (12 * Math.PI) / 180;
-/*
- * The stand's board is dark and only a little smaller than the card, so with the card held up
- * and turning it read as a black slab. Its materials are given their own copies, set up to
- * fade, so the stand can disappear while the card is lifted (and return as it is set down).
- */
-function fadeableStand(root: THREE.Object3D) {
-  root.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    mesh.material = mesh.material.clone();
-    mesh.material.transparent = true;
-  });
-}
-function fadeStand(meshes: THREE.Mesh[], opacity: number) {
-  // index loop: runs every frame, and for...of creates an iterator
-  for (let i = 0; i < meshes.length; i++) {
-    (meshes[i].material as THREE.Material).opacity = opacity;
-    meshes[i].visible = opacity > 0.02;
-  }
-}
-// How far, and which way, the card comes up off its stand at the About stop: 7 cm along the
-// line from the card to the About camera, in the polaroid's own frame (it sits at
-// (0.97, 0, -0.36) turned -0.3 rad; the camera rests at (0.829, 0.204, 0.109)). Lifting it
-// straight up instead uncovered the black board behind it.
-const LIFT: V3 = [0, 0.07 * 0.291, 0.07 * 0.957];
-const CARD_REST: V3 = [
-  0,
-  0.0006 + (CARD_H / 2) * Math.cos(CARD_TILT) - 0.00075 * Math.sin(CARD_TILT),
-  -(CARD_H / 2) * Math.sin(CARD_TILT) - 0.00075 * Math.cos(CARD_TILT),
-];

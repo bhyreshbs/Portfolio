@@ -189,92 +189,209 @@ export function terminalScreen() {
 /** Terminal colours, for building output lines. */
 export const TERM_COLORS = TERM;
 
-/** Polaroid caption strip. */
-export function captionTexture() {
-  return canvasTexture(512, 128, (g, w, h) => {
-    g.fillStyle = "#f4f1ea";
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "#2b2a3a";
-    g.font = "italic 46px Georgia, serif";
-    g.fillText("Fig. 1", 34, h / 2 + 16);
-  });
+// ───────────────────────────── Handwriting tablet ─────────────────────────────
+
+/*
+ * The tablet's page: ruled paper that the stylus writes the visitor's feedback onto, as they
+ * type it. Every character they type appears, in order, top to bottom: spaces and line breaks
+ * included (a run of spaces is a run of gaps, Enter starts a new line). Text that outgrows the
+ * page scrolls up, the way a notes app does.
+ */
+const HAND_W = 1280;
+const HAND_H = 907; // the display is 0.2736 × 0.1938 m
+const HAND = { size: 66, lineH: 76, left: 104, right: 84, firstBaseline: 112, bottomPad: 70 };
+const INK = "#10183a";
+
+interface HandGlyph {
+  ch: string;
+  x: number;
+  y: number; // baseline, before scrolling
+  w: number;
+}
+interface HandLayout {
+  glyphs: HandGlyph[];
+  /** Where the pen sits after n characters have been written (n = 0 … glyphs.length) */
+  caret: { x: number; y: number; line: number }[];
+  lines: number;
 }
 
-/**
- * Back of the polaroid: photo paper with notes in blue ink. Returns the texture and a draw
- * function, so it can be redrawn once the handwriting font (--font-hand) has loaded.
- */
-export function polaroidBackTexture() {
+const lineY = (line: number) => HAND.firstBaseline + line * HAND.lineH;
+
+/** Place every character. Whole words wrap; spaces and line breaks are kept exactly as typed. */
+function layoutHand(g: CanvasRenderingContext2D, chars: string[]): HandLayout {
+  const maxX = HAND_W - HAND.right;
+  const glyphs: HandGlyph[] = [];
+  const caret: HandLayout["caret"] = [{ x: HAND.left, y: lineY(0), line: 0 }];
+  let x = HAND.left;
+  let line = 0;
+  const space = g.measureText(" ").width;
+  const put = (ch: string, w: number, gx: number) => {
+    glyphs.push({ ch, x: gx, y: lineY(line), w });
+    caret.push({ x: gx + w, y: lineY(line), line });
+  };
+  let i = 0;
+  while (i < chars.length) {
+    const c = chars[i];
+    if (c === "\n") {
+      glyphs.push({ ch: c, x, y: lineY(line), w: 0 });
+      line++;
+      x = HAND.left;
+      caret.push({ x, y: lineY(line), line });
+      i++;
+    } else if (c === " " || c === "\t") {
+      const w = c === "\t" ? space * 4 : space;
+      put(c, w, x); // trailing spaces may run past the margin: they are only a gap
+      x += w;
+      i++;
+    } else {
+      let j = i;
+      while (j < chars.length && chars[j] !== " " && chars[j] !== "\t" && chars[j] !== "\n") j++;
+      const word = chars.slice(i, j);
+      if (x + g.measureText(word.join("")).width > maxX && x > HAND.left) {
+        line++; // the whole word goes to the next line
+        x = HAND.left;
+      }
+      // positions come from prefix widths, so kerning between letters is kept; a word wider than
+      // the page is broken where it runs out
+      let ox = x;
+      let from = 0;
+      for (let k = 0; k < word.length; k++) {
+        let start = g.measureText(word.slice(from, k).join("")).width;
+        let end = g.measureText(word.slice(from, k + 1).join("")).width;
+        if (ox + end > maxX && k > from) {
+          line++;
+          ox = HAND.left;
+          from = k;
+          start = 0;
+          end = g.measureText(word[k]).width;
+        }
+        put(word[k], end - start, ox + start);
+      }
+      x = ox + g.measureText(word.slice(from).join("")).width;
+      i = j;
+    }
+  }
+  return { glyphs, caret, lines: line + 1 };
+}
+
+// A small deterministic wobble per character, so the writing reads as a hand, not a font
+const wobble = (i: number) => {
+  const h = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+  return h - Math.floor(h) - 0.5; // -0.5 … 0.5
+};
+
+export function handwritingScreen() {
   const c = document.createElement("canvas");
-  c.width = 704; // 88 × 107 mm at 8 px per mm
-  c.height = 856;
+  c.width = HAND_W;
+  c.height = HAND_H;
   const g = c.getContext("2d")!;
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
 
-  const draw = (hand: string) => {
-    const w = c.width;
-    const h = c.height;
-    const r = rng(11);
-    g.fillStyle = "#ece6da";
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 5000; i++) {
-      g.fillStyle = `rgba(90,70,50,${0.02 + r() * 0.04})`;
-      g.fillRect(r() * w, r() * h, 1.5, 1.5);
+  // the blank page (paper, grain, ruled lines), drawn once
+  const paper = document.createElement("canvas");
+  paper.width = HAND_W;
+  paper.height = HAND_H;
+  {
+    const p = paper.getContext("2d")!;
+    const r = rng(21);
+    p.fillStyle = "#ebe5d6";
+    p.fillRect(0, 0, HAND_W, HAND_H);
+    for (let i = 0; i < 9000; i++) {
+      p.fillStyle = `rgba(90,75,55,${0.015 + r() * 0.03})`;
+      p.fillRect(r() * HAND_W, r() * HAND_H, 1.5, 1.5);
     }
-    // printed mark
-    g.fillStyle = "rgba(70,60,50,0.4)";
-    g.font = "500 22px Consolas, ui-monospace, monospace";
-    g.fillText("Fig. 1", 56, h - 48);
+  }
 
-    const ink = "#24418f";
+  let chars: string[] = [];
+  let layoutFor = "";
+  let layoutFont = "";
+  let layout: HandLayout = { glyphs: [], caret: [{ x: HAND.left, y: lineY(0), line: 0 }], lines: 1 };
+  let scroll = 0; // pixels the page has been moved up
+
+  /**
+   * Draw the page with the first `shown` characters of `text` written. Returns where the pen
+   * nib is on the canvas (pixels) and whether the page is still scrolling.
+   */
+  const draw = (text: string, shown: number, family: string, dt: number, repaint = true) => {
+    const font = `${HAND.size}px ${family}`;
+    g.font = font;
+    if (text !== layoutFor || font !== layoutFont) {
+      chars = Array.from(text);
+      layout = layoutHand(g, chars);
+      layoutFor = text;
+      layoutFont = font;
+    }
+    const n = Math.max(0, Math.min(layout.glyphs.length, shown));
+    const whole = Math.floor(n);
+    const tip = layout.caret[whole];
+    const part = n - whole;
+
+    // keep the pen's line on the page: scroll up when it passes the bottom
+    const visibleBottom = HAND_H - HAND.bottomPad;
+    const wanted = Math.max(0, tip.y + HAND.lineH * 0.35 - visibleBottom);
+    const before = scroll;
+    scroll += (wanted - scroll) * (1 - Math.exp(-Math.min(dt, 0.05) * 9));
+    if (Math.abs(wanted - scroll) < 0.3) scroll = wanted;
+
+    const x = tip.x + (layout.glyphs[whole] ? layout.glyphs[whole].w * part : 0);
+    const out = { x, y: tip.y - scroll, scrolling: Math.abs(scroll - before) > 0.05 || scroll !== wanted, length: layout.glyphs.length };
+    if (!repaint) return out;
+
+    g.clearRect(0, 0, HAND_W, HAND_H);
+    g.drawImage(paper, 0, 0);
     g.save();
-    g.translate(62, 0);
-    g.rotate(-0.035);
-    g.fillStyle = ink;
-    g.strokeStyle = ink;
-    g.lineCap = "round";
-
-    g.font = `92px ${hand}`;
-    g.fillText("Bhyresh BS", 0, 178);
-    // wavy underline
-    g.lineWidth = 4;
+    // ruled lines and the margin rule scroll with the writing
+    g.strokeStyle = "rgba(50,65,120,0.16)";
+    g.lineWidth = 2;
+    const first = Math.max(0, Math.floor((scroll - 20) / HAND.lineH));
+    for (let l = first; lineY(l) + 14 - scroll < HAND_H; l++) {
+      const y = lineY(l) + 14 - scroll;
+      g.beginPath();
+      g.moveTo(40, y);
+      g.lineTo(HAND_W - 40, y);
+      g.stroke();
+    }
+    g.strokeStyle = "rgba(190,70,70,0.28)";
     g.beginPath();
-    for (let x = 0; x <= 380; x += 6) g.lineTo(x, 202 + Math.sin(x * 0.06) * 4);
+    g.moveTo(HAND.left - 28, 0);
+    g.lineTo(HAND.left - 28, HAND_H);
     g.stroke();
 
-    g.font = `64px ${hand}`;
-    g.fillText("B.Tech,", 0, 312);
-    const bt = g.measureText("B.Tech, ").width + 14;
-    g.fillText("AI & ML", bt, 312);
-    // loose circle around "AI & ML"
-    const aw = g.measureText("AI & ML").width;
-    g.lineWidth = 3;
-    g.beginPath();
-    g.ellipse(bt + aw / 2, 292, aw / 2 + 22, 44, -0.05, 0.3, Math.PI * 2.15);
-    g.stroke();
-
-    g.font = `58px ${hand}`;
-    g.fillText("builds things where", 0, 412);
-    g.fillText("ML, engineering &", 0, 480);
-    g.fillText("design meet", 0, 548);
-    // little arrow pointing at the last line
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(330, 590);
-    g.quadraticCurveTo(380, 600, 400, 560);
-    g.moveTo(388, 566);
-    g.lineTo(400, 556);
-    g.lineTo(404, 572);
-    g.stroke();
-
-    g.font = `52px ${hand}`;
-    g.fillText("10 repos · 4 live demos", 0, 668);
+    g.font = font;
+    g.fillStyle = INK;
+    g.strokeStyle = INK;
+    g.lineWidth = 1.8;
+    g.lineJoin = "round";
+    g.textBaseline = "alphabetic";
+    for (let k = 0; k < whole + (part > 0 ? 1 : 0) && k < layout.glyphs.length; k++) {
+      const gl = layout.glyphs[k];
+      if (gl.ch === "\n" || gl.ch === " " || gl.ch === "\t") continue;
+      const y = gl.y - scroll;
+      if (y < -HAND.lineH || y > HAND_H + HAND.lineH) continue;
+      g.save();
+      g.translate(gl.x + gl.w / 2, y + wobble(k) * 3.2);
+      g.rotate(wobble(k + 977) * 0.06);
+      if (k === whole) {
+        // the character being written right now: ink runs left to right across it
+        g.beginPath();
+        g.rect(-gl.w / 2 - 4, -HAND.size, (gl.w + 8) * part, HAND.size * 1.6);
+        g.clip();
+      }
+      g.textAlign = "center";
+      g.fillText(gl.ch, 0, 0);
+      g.strokeText(gl.ch, 0, 0); // a touch of weight: Caveat is thin at this size
+      g.restore();
+    }
     g.restore();
     texture.needsUpdate = true;
+
+    return out;
   };
 
-  draw("cursive");
-  return { texture, draw };
+  /** How many characters the page holds for this text (what `shown` counts up to). */
+  const length = (text: string) => Array.from(text).length;
+
+  return { texture, draw, length, size: { w: HAND_W, h: HAND_H } };
 }

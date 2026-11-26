@@ -13,7 +13,7 @@ import type { SkillFlag } from "@/utils/skillsTerminal";
  */
 
 /** Camera stops on the page, in order. fix.md Phase 5 adds "keyboard" and "play". */
-export type StopId = "desk" | "about" | "skills" | "work" | "contact";
+export type StopId = "desk" | "about" | "skills" | "work" | "feedback" | "contact";
 type Theme = "dark" | "light";
 
 interface SceneState {
@@ -35,6 +35,10 @@ interface SceneState {
   dpr: number;
   /** Flag picked in the Skills panel; the laptop terminal runs the same command */
   skillFlag: SkillFlag;
+  /** What the visitor has typed in the Feedback box; the tablet writes it out by hand */
+  feedback: string;
+  /** performance.now() of the last edit, so the pen knows when the visitor is mid-sentence */
+  feedbackAt: number;
   set: (p: Partial<Omit<SceneState, "set">>) => void;
 }
 
@@ -50,6 +54,8 @@ export const useScene = create<SceneState>((set) => ({
   tier: "high",
   dpr: 1.5,
   skillFlag: "all",
+  feedback: "",
+  feedbackAt: 0,
   set: (p) => set(p),
 }));
 

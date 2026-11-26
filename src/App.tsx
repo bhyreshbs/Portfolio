@@ -8,7 +8,7 @@ import CinematicHero from "@/components/hero/CinematicHero";
 import Preloader from "@/components/ui/preloader/Preloader";
 import ChatWidget from "@/components/chat/ChatWidget";
 import SceneStop from "@/components/workbench/SceneStop";
-import { AboutPanel, ContactPanel, FlipHint, SkillsHint, SkillsPanel, WorkPanel } from "@/components/workbench/panels";
+import { AboutPanel, ContactPanel, FeedbackPanel, FlipHint, SkillsHint, SkillsPanel, WorkPanel } from "@/components/workbench/panels";
 import { ABOUT } from "@/lib/content";
 
 /** The whole site: one page of camera stops over the 3D desk (was app/layout.tsx + app/page.tsx). */
@@ -27,7 +27,7 @@ export default function App() {
         <SceneStop
           stop="about"
           id="about"
-          label="Fig. 1 · The polaroid"
+          label="The polaroid"
           title="About"
           lede={ABOUT.statement}
           aside={<FlipHint />}
@@ -38,7 +38,7 @@ export default function App() {
         <SceneStop
           stop="skills"
           id="skills"
-          label="Fig. 2 · The laptop"
+          label="The laptop"
           title="Skills"
           lede="Python and C++ for the models, React for the interfaces, Postgres and Supabase underneath."
           aside={<SkillsHint />}
@@ -50,7 +50,7 @@ export default function App() {
         <SceneStop
           stop="work"
           id="projects"
-          label="Fig. 3 · The monitor"
+          label="The monitor"
           title="Work"
           lede="Fraud detection graphs, an offline assistant for health workers, plain-English cloud provisioning and more."
           wide
@@ -58,9 +58,18 @@ export default function App() {
           <WorkPanel />
         </SceneStop>
         <SceneStop
+          stop="feedback"
+          id="feedback"
+          label="The tablet"
+          title="Feedback"
+          lede="Tell me what you think of the site, or anything else. The pen on the tablet writes it out as you type."
+        >
+          <FeedbackPanel />
+        </SceneStop>
+        <SceneStop
           stop="contact"
           id="contact"
-          label="Fig. 4 · The desk at night"
+          label="The desk at night"
           title="Contact"
           lede="Email is quickest. LinkedIn, GitHub and X work too, and the résumé is one click away."
         >

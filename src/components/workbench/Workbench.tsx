@@ -36,7 +36,7 @@ export default function Workbench() {
         )}
       </div>
       {/* Keeps panel text readable over the scene: left on wide screens, top on phones */}
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(var(--bg)/0.92)_0%,rgb(var(--bg)/0.82)_40%,rgb(var(--bg)/0.45)_50%,transparent_62%)] max-md:bg-[linear-gradient(180deg,rgb(var(--bg)/0.9)_0%,rgb(var(--bg)/0.6)_40%,transparent_60%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(var(--bg)/0.8)_0%,rgb(var(--bg)/0.55)_28%,rgb(var(--bg)/0.16)_40%,transparent_48%)] max-md:bg-[linear-gradient(180deg,rgb(var(--bg)/0.9)_0%,rgb(var(--bg)/0.6)_40%,transparent_60%)]" />
     </div>
   );
 }

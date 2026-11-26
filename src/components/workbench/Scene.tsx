@@ -2,24 +2,12 @@ import { Suspense, useEffect, useRef } from "react";
 import gsap from "gsap";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, useProgress } from "@react-three/drei";
+import { useProgress } from "@react-three/drei";
 import { easing } from "maath";
 import type { PerfTier } from "@/utils/lowEnd";
 import { pathProgress, stopIds, type StopId } from "@/utils/scenePath";
 import { markSceneDirty, renderStats, sceneVersion, scrollRef, useScene } from "@/state/sceneStore";
-import {
-  Controller,
-  Desk,
-  Headphones,
-  Keyboard,
-  LaptopOnStand,
-  Monitor,
-  MouseAndPad,
-  PenStand,
-  Polaroid,
-  Stylus,
-  Tablet,
-} from "./objects";
+import { BakedDesk, LaptopScreen, MonitorScreen, Polaroid, TabletWithPen } from "./objects";
 
 /*
  * React Three Fiber 9.8 (its latest stable) still builds `state.clock` from THREE.Clock, which
@@ -43,32 +31,40 @@ type Pose = { fov: number; pos: V3; look: V3 };
  */
 const POSES: Record<StopId, { wide: Pose; tall: Pose; parallax: number }> = {
   desk: {
-    wide: { fov: 30, pos: [-0.6, 1.0, 2.7], look: [0.12, 0.24, -0.2] },
-    tall: { fov: 52, pos: [0.92, 1.55, 2.6], look: [0.92, 0.62, -0.3] },
+    // the whole desk from the front right (Blender's Cam_Reference angle), pulled back and aimed so the
+    // headphones and pen cup at the left end sit clear of the text column (projected, not guessed)
+    wide: { fov: 28, pos: [1.287, 1.714, 2.925], look: [0.3, 0.1, 0.1] },
+    tall: { fov: 52, pos: [0.95, 1.7, 2.7], look: [0.75, 0.35, -0.05] },
     parallax: 1,
   },
   about: {
-    // in close on the polaroid, framed for it lifted off the desk
-    wide: { fov: 30, pos: [0.829, 0.204, 0.109], look: [0.903, 0.095, -0.361] },
-    tall: { fov: 50, pos: [0.805, 0.203, 0.155], look: [0.97, 0.163, -0.37] },
+    // in close on the polaroid, framed for it lifted off the desk toward the camera
+    wide: { fov: 30, pos: [0.851, 0.217, 0.474], look: [0.931, 0.065, -0.022] },
+    tall: { fov: 50, pos: [0.82, 0.21, 0.4], look: [1.0, 0.12, -0.02] },
     parallax: 0.3,
   },
   skills: {
     // square-on to the laptop screen
-    wide: { fov: 30, pos: [0.882, 0.484, 0.402], look: [1.085, 0.21, -0.515] },
-    tall: { fov: 50, pos: [0.903, 0.47, 0.358], look: [1.28, 0.4, -0.423] },
+    wide: { fov: 30, pos: [1.006, 0.348, 0.499], look: [1.25, 0.282, -0.213] },
+    tall: { fov: 50, pos: [1.05, 0.34, 0.36], look: [1.37, 0.33, -0.19] },
     parallax: 0.4,
   },
   work: {
     // facing the monitor, the way in to the projects
-    wide: { fov: 30, pos: [0.55, 0.33, 1.0], look: [0.3, 0.29, -0.48] },
-    tall: { fov: 50, pos: [0.547, 0.4, 0.93], look: [0.63, 0.55, -0.46] },
+    wide: { fov: 30, pos: [0.686, 0.341, 1.205], look: [0.57, 0.341, -0.106] },
+    tall: { fov: 50, pos: [0.72, 0.4, 1.0], look: [0.8, 0.52, -0.1] },
     parallax: 0.5,
+  },
+  feedback: {
+    // over the tablet, looking down at its page so the writing reads
+    wide: { fov: 30, pos: [0.47, 0.5, 0.62], look: [0.3, 0.0, 0.09] },
+    tall: { fov: 50, pos: [0.5, 0.66, 0.58], look: [0.3, 0.0, -0.05] },
+    parallax: 0.3,
   },
   contact: {
     // pulled up and back over the whole desk
-    wide: { fov: 30, pos: [0.8, 1.45, 1.25], look: [0.45, 0.02, -0.15] },
-    tall: { fov: 50, pos: [0.85, 1.9, 1.6], look: [0.85, 0.35, -0.2] },
+    wide: { fov: 28, pos: [1.2, 1.9, 2.7], look: [0.3, 0.08, 0.08] },
+    tall: { fov: 50, pos: [0.95, 1.7, 1.9], look: [0.85, 0.3, 0.0] },
     parallax: 0.8,
   },
 };
@@ -281,35 +277,6 @@ function LoadProgress() {
 }
 
 /*
- * Shadows (fix.md 2.6, F5, interim until baking): the lights and almost everything they light
- * are static, so the shadow map is drawn only when the scene changes (a model in, the polaroid
- * moving, the theme or tier switching: all bump sceneVersion), not on every frame the camera
- * moves. Runs before the renderer (priority 0 < 1).
- */
-function ShadowUpdater({ light, tier }: { light: boolean; tier: PerfTier }) {
-  const get = useThree((s) => s.get);
-  const last = useRef(-1);
-  useEffect(() => {
-    const { shadowMap } = get().gl;
-    shadowMap.autoUpdate = false;
-    shadowMap.needsUpdate = true;
-    return () => {
-      shadowMap.autoUpdate = true;
-    };
-  }, [get]);
-  useEffect(() => {
-    markSceneDirty(); // theme flips which light casts; tier changes the shadow map size
-  }, [light, tier]);
-  useFrame((state) => {
-    const v = sceneVersion();
-    if (v === last.current) return;
-    last.current = v;
-    state.gl.shadowMap.needsUpdate = true;
-  });
-  return null;
-}
-
-/*
  * At-rest anti-aliasing (high and medium tiers: discrete and integrated GPUs). Browsers can't
  * reach DLAA/DLSS, so this does the same idea in WebGL: once the camera and scene have been
  * still for a couple of frames, the scene is drawn 32 more times, each with a sub-pixel camera
@@ -326,7 +293,14 @@ function ShadowUpdater({ light, tier }: { light: boolean; tier: PerfTier }) {
  * conversion of their own.
  */
 const REST_SAMPLES = 32;
-const REST_SETTLE = 2; // plain frames once still, before blending starts
+// How long the scene must have been unchanged before blending starts. Time, not frames: on a
+// fast or high-refresh display a frame count is over in a few milliseconds, so the terminal
+// typing (a change every ~60 ms) or the pen writing kept restarting the blend, and the picture
+// flipped between a smooth plain frame and a jagged single-sample frame: the whole canvas blinked.
+const REST_SETTLE_MS = 350;
+// Samples are blended silently (nothing is drawn to the screen) until this many are in. The
+// blend's own frames have no MSAA, so a lone sample is aliased; the average of several is not.
+const REST_SHOW_FROM = 6;
 
 /** Halton (2, 3) points in [-0.5, 0.5): evenly spread sub-pixel offsets. */
 const halton = (i: number, base: number) => {
@@ -362,7 +336,7 @@ class RestAntialiasRenderer {
   private view = new THREE.Matrix4();
   private proj = new THREE.Matrix4();
   private version = -1;
-  private still = 0;
+  private changedAt = 0; // performance.now() of the last change to the camera or scene
   private count = 0;
 
   private gl: THREE.WebGLRenderer;
@@ -397,15 +371,14 @@ class RestAntialiasRenderer {
       this.view.copy(camera.matrixWorld);
       this.proj.copy(camera.projectionMatrix);
       this.version = sceneVersion();
-      this.still = 0;
+      this.changedAt = performance.now();
       this.count = 0;
       gl.render(scene, camera);
       return true; // check again next frame: the camera may have come to rest
     }
-    if (++this.still <= REST_SETTLE) {
-      gl.render(scene, camera);
-      return true;
-    }
+    // Calm for a moment first. The plain frame drawn at the last change is still on screen, so
+    // nothing is drawn while waiting; just ask for another look.
+    if (performance.now() - this.changedAt < REST_SETTLE_MS) return true;
     if (this.count >= REST_SAMPLES) return false; // converged: leave the sharp frame up
 
     // (shadows: drawn only when the scene changes, see ShadowUpdater, so never per sample)
@@ -425,9 +398,14 @@ class RestAntialiasRenderer {
     this.add.uniforms.map.value = this.sample.texture;
     this.drawQuad(this.add, this.sum);
     this.count++;
-    this.show.uniforms.map.value = this.sum.texture;
-    this.show.uniforms.weight.value = 1 / this.count;
-    this.drawQuad(this.show, null);
+    // present only once a handful of samples are averaged (the plain frame stays up until then)
+    if (this.count >= REST_SHOW_FROM) {
+      this.show.uniforms.map.value = this.sum.texture;
+      this.show.uniforms.weight.value = 1 / this.count;
+      this.drawQuad(this.show, null);
+    } else {
+      gl.setRenderTarget(null);
+    }
     gl.autoClear = autoClear;
     // clearViewOffset recomputed the projection; keep the "moved" check from seeing a change
     this.proj.copy(camera.projectionMatrix);
@@ -486,36 +464,20 @@ function SceneRenderer({ restAA }: { restAA: boolean }) {
   return null;
 }
 
-/** Reflections for metal and glass: a few soft light panels, no HDR download. */
-function Reflections({ light }: { light: boolean }) {
+/*
+ * The scene is baked (scripts/assets/bake.py): lighting and shadows live in the textures, so there
+ * are no lights, no shadow maps and no environment here; materials are unlit. Dark theme only for now.
+ */
+function Objects() {
   return (
-    <Environment resolution={128} frames={1}>
-      <Lightformer form="rect" intensity={light ? 2 : 0.6} color="#ffe2b8" position={[2, 2.5, 1]} scale={[3, 1.2, 1]} />
-      <Lightformer form="rect" intensity={light ? 1.2 : 0.25} color="#b9c7ff" position={[-3, 1.5, 2]} scale={[2, 2, 1]} />
-      <Lightformer form="circle" intensity={light ? 0.6 : 0.15} color="#ffffff" position={[0, 4, -1]} scale={2} />
-    </Environment>
-  );
-}
-
-function Objects({ shadowMap, light }: { shadowMap: number; light: boolean }) {
-  return (
-    // One Suspense for every model and texture, so the desk appears whole and ReadyGate runs
-    // once everything is in the scene
+    // One Suspense for every model and texture, so the desk appears whole and ReadyGate runs once
+    // everything is in the scene
     <Suspense fallback={null}>
-      <Desk light={light} />
-      <Monitor shadowMap={shadowMap} light={light} />
-      {/* warm bias light behind the monitor, rimming it against the wall */}
-      <pointLight position={[0.63, 0.32, -0.7]} color="#ffb877" intensity={light ? 0 : 0.7} distance={1.1} decay={2} />
-      {/* Layout, left to right (desk spans x -0.1 to 2.0, z -0.6 to 0.3; +z is the front edge) */}
-      <PenStand position={[0.27, 0, -0.46]} />
-      <Headphones position={[0.12, 0, -0.3]} rotation={[0, 0.55, 0]} />
-      <Tablet position={[0.16, 0, 0.1]} rotation={[0, 0.22, 0]} />
-      <Stylus position={[0.36, 0, 0.17]} rotation={[0, 1.25, 0]} />
-      <Keyboard position={[0.63, 0, -0.03]} rotation={[0, -0.02, 0]} />
-      <MouseAndPad position={[1.0, 0, 0.02]} rotation={[0, -0.06, 0]} />
-      <Polaroid position={[0.97, 0, -0.36]} rotation={[0, -0.3, 0]} />
-      <LaptopOnStand position={[1.27, 0, -0.34]} rotation={[0, -0.45, 0]} />
-      <Controller position={[1.4, 0, 0.07]} rotation={[0, -0.3, 0]} />
+      <BakedDesk />
+      <MonitorScreen />
+      <LaptopScreen />
+      <TabletWithPen />
+      <Polaroid />
       <ReadyGate />
     </Suspense>
   );
@@ -523,23 +485,17 @@ function Objects({ shadowMap, light }: { shadowMap: number; light: boolean }) {
 
 export default function WorkbenchScene({
   tier,
-  light,
   introDelay,
 }: {
   tier: PerfTier;
-  light: boolean;
+  light?: boolean;
   introDelay: number;
 }) {
   const still = tier === "low";
-  const shadowMap = tier === "high" ? 2048 : tier === "medium" ? 1024 : 0;
   const dpr = DPR[tier];
 
   return (
     <Canvas
-      // three r187 removed PCFSoftShadowMap; PCFShadowMap now does the soft filtering itself.
-      // (drei SoftShadows / PCSS was dropped too: 12 extra shadow samples per pixel, and its
-      // shader patch trips Direct3D "uninitialized variable" warnings on Windows.)
-      shadows={shadowMap > 0 ? { type: THREE.PCFShadowMap } : false}
       dpr={dpr}
       frameloop="demand"
       camera={{ fov: 30, near: 0.02, far: 20, position: INTRO_FROM.wide }}
@@ -556,33 +512,14 @@ export default function WorkbenchScene({
           const info = ctx.getExtension("WEBGL_debug_renderer_info");
           console.info("[workbench] GPU:", info ? ctx.getParameter(info.UNMASKED_RENDERER_WEBGL) : ctx.getParameter(ctx.RENDERER));
         }
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = light ? 1.0 : 1.05;
+        gl.toneMapping = THREE.NoToneMapping; // the bake already carries its tone mapping
       }}
     >
-      <color attach="background" args={[light ? "#e4ddd0" : "#100e0c"]} />
-      <fog attach="fog" args={[light ? "#e4ddd0" : "#100e0c", 2.6, 6]} />
-
-      <ambientLight intensity={light ? 0.55 : 0.05} color={light ? "#fff4e6" : "#a9b4d6"} />
-      {/* Window light: cool moonlight at night, soft daylight in the light theme */}
-      <directionalLight
-        position={[-2.5, 3, 1.5]}
-        intensity={light ? 1.6 : 0.18}
-        color={light ? "#fff1dc" : "#8fa3e0"}
-        castShadow={light && shadowMap > 0}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-2}
-        shadow-camera-right={2}
-        shadow-camera-top={2}
-        shadow-camera-bottom={-2}
-        shadow-bias={-0.0004}
-      />
-      <Reflections light={light} />
-      <Objects shadowMap={shadowMap} light={light} />
+      <color attach="background" args={["#100e0c"]} />
+      <Objects />
       <Rig introDelay={introDelay} still={still} />
       <Invalidator />
       <LoadProgress />
-      {shadowMap > 0 && <ShadowUpdater light={light} tier={tier} />}
       <SceneRenderer restAA={tier !== "low" && !DEV_NO_REST_AA} />
     </Canvas>
   );

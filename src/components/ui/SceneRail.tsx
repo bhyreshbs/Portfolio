@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Image as Polaroid, LampDesk, Mail, Monitor, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Image as Polaroid, LampDesk, Mail, Monitor, PenLine, SquareTerminal, type LucideIcon } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { useEntrance } from "@/utils/visited";
 import { pathProgress, scrollToStop, type StopId } from "@/utils/scenePath";
@@ -17,6 +17,7 @@ const STOPS: { id: StopId; label: string; object: string; Icon: LucideIcon }[] =
   { id: "about", label: "About", object: "the polaroid", Icon: Polaroid },
   { id: "skills", label: "Skills", object: "the laptop terminal", Icon: SquareTerminal },
   { id: "work", label: "Work", object: "the monitor", Icon: Monitor },
+  { id: "feedback", label: "Feedback", object: "the tablet", Icon: PenLine },
   { id: "contact", label: "Contact", object: "contact details", Icon: Mail },
 ];
 const EASE = [0.16, 1, 0.3, 1] as const;
