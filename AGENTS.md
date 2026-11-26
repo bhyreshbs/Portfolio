@@ -11,3 +11,23 @@ Vite 8 (Rolldown), TypeScript 7, oxlint, Zustand 5, GSAP 3.15 with ScrollTrigger
 - The page is prerendered at build time (`src/entry-server.tsx`, `scripts/prerender.mjs`) and hydrated on the
   client, so components must render the same on the server and on the first client render.
 - Checks: `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:assets`.
+
+# The desk is baked in Blender (public/models/v2)
+
+The scene is six baked GLBs, not live-lit models: `env` (room, desk, chargers), `tech`, `items`, `stylus`, `card`, `screens`.
+Lighting is baked into WebP atlases; materials are unlit (`KHR_materials_unlit`), so there are no lights, shadows or environment
+in `Scene.tsx`. Only the three screens, the stylus and the polaroid card are separate, because they move or show live content.
+Dark theme only so far (the light theme still needs its own bake).
+
+Rebuild after changing `assets-src/blender/workbench/workbench.blend` (Blender 5.3 portable, run headless with `-b`, never inside
+the GUI for bakes; `blender.exe -b <blend> --python <script> -- <args>`):
+
+1. `scripts/assets/bake.py --group env|tech|items|stylus|card|screens --size 2048 --samples 256 --decimate <tris> --out assets-src/bake/<run>`
+   (`stylus` uses `--frame axis`, `card` uses `--albedo --frame Polaroid_Card_Root`). `--dry` reports texel density without baking.
+2. `scripts/assets/export-layout.py -- assets-src/bake/layout.json`, then copy changed poses into `src/components/workbench/layout.ts`
+   (also the `*_frame.json` files for the stylus and the card).
+3. `node scripts/assets/pack-models.mjs assets-src/bake/<run>` (WebP, Draco, unlit), then `npm run check:assets`.
+4. `scripts/assets/polaroid-card.py` redraws the polaroid photo and back (needs Pillow); `scripts/assets/chargers.py` rebuilds the chargers.
+
+Exported UVs run top to bottom (glTF), canvas textures bottom to top, so canvas textures on the screens are flipped with `flipV`.
+`assets-src/bake/` is git-ignored. The feedback form writes to Supabase (`supabase/migrations`, env vars in `.env.example`).

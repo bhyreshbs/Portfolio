@@ -48,3 +48,13 @@ yarn-error.log*
 /assets-src/sources/
 # baked room maps (regenerate with the Room bake; the exported room.glb carries them)
 /assets-src/textures/room/
+
+!.env.example
+
+# bake output of scripts/assets/bake.py (hundreds of MB of intermediate runs; regenerate with the scripts in AGENTS.md).
+# Only layout.json is kept: the numbers copied into src/components/workbench/layout.ts
+/assets-src/bake/*
+!/assets-src/bake/layout.json
+
+# Supabase CLI scratch (the migrations in supabase/migrations are kept)
+/supabase/.temp/
