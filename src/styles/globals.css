@@ -200,3 +200,8 @@ html[data-tier="lite"] :is(.backdrop-blur-md, .backdrop-blur-xl, .backdrop-blur-
     overflow: hidden;
   }
 }
+
+/* Later visits show no loading screen: its prerendered copy is hidden before first paint */
+.repeat-visit .preloader {
+  display: none;
+}

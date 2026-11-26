@@ -2,79 +2,89 @@
  * Site content in one place: the stop panels render it.
  */
 
+/**
+ * What the monitor shows for a project (MonitorScreen): an image (a screenshot or a 16:9 title
+ * image in public/media/work), or a before/after pair (an image tool shows its own output best).
+ * A missing image leaves the screen dark until the file is added.
+ */
+export type ProjectScreen = { kind: "image"; src: string } | { kind: "compare"; before: string; after: string };
+
+/** Browsers a store link can be picked for (utils/browser). */
+export type Browser = "chrome" | "edge" | "firefox" | "opera" | "brave" | "safari" | "other";
+
+/**
+ * Where to get a browser extension, per browser: a link, or a note where it isn't published yet.
+ * The link shown is the one for the visitor's own browser; browsers without an entry get every link.
+ */
+export type StoreLinks = Partial<Record<Browser, { label: string; href: string } | { note: string }>>;
+
 export interface Project {
+  id: string;
   name: string;
   summary: string;
   badge: string;
-  tags: string[];
   repo: string;
-  live?: string;
-  /** Still under development: listed as coming soon, without links */
-  draft?: boolean;
+  live?: { label: string; href: string };
+  /** For a browser extension: its store page per browser, chosen for the visitor (WorkPanel) */
+  stores?: StoreLinks;
+  /** Left out until the picture exists: a missing file would still be requested on every visit */
+  screen?: ProjectScreen;
 }
 
-// Picked from github.com/bhyreshbs: the AI/ML-leaning, most complete repos
+// The Work section, in order: each one takes the monitor in turn as the visitor scrolls
 export const PROJECTS: Project[] = [
   {
-    name: "FraudMesh 3.0",
-    summary: "Turns scattered fraud, KYC and device signals into one explainable attack case, and acts before money moves.",
-    badge: "Hackathon, Fraud ML",
-    tags: ["Python", "TypeScript", "Entity Graph", "Docker"],
-    repo: "https://github.com/bhyreshbs/Fraud-Mesh",
+    id: "lumen",
+    name: "Lumen",
+    summary:
+      "Low-light image restoration: Retinexformer with quality-guided refinements that step in only where a residual problem is detected. 25.15 dB PSNR on LOL-v1.",
+    badge: "Computer vision",
+    repo: "https://github.com/bhyreshbs/LUMEN-LUMinance-Enhancement-Network",
+    screen: { kind: "compare", before: "/media/work/lumen-before.webp", after: "/media/work/lumen-after.webp" },
   },
   {
-    name: "COMS",
-    summary: "Plain-English interface for provisioning AWS resources, with policy checks, approval workflows and audit logs.",
-    badge: "AI, Cloud",
-    tags: ["Python", "LLM", "AWS", "Docker"],
-    repo: "https://github.com/bhyreshbs/COMS---Cloud-Orchestrator-and-Management-System",
-    live: "https://coas.onrender.com",
+    id: "nivra",
+    name: "Nivra",
+    summary:
+      "A local-first browser extension that turns any PDF dark, inverted or high-contrast in real time, without uploading or changing the file.",
+    badge: "Browser extension",
+    repo: "https://github.com/bhyreshbs/Nivra",
+    stores: {
+      edge: { label: "Get it for Edge", href: "https://microsoftedge.microsoft.com/addons/detail/kecobckfpgekkaempmadljlmfplkbalp" },
+      firefox: { label: "Get it for Firefox", href: "https://addons.mozilla.org/en-US/firefox/addon/nivra-dark-mode-pdf-viewer/" },
+      chrome: { note: "Not yet published for Chrome" },
+      brave: { note: "Not yet published for Brave" },
+      opera: { note: "Awaiting review for Opera" },
+    },
+    screen: { kind: "image", src: "/media/work/nivra.webp" },
   },
   {
-    name: "AshaSaathi",
-    summary: "Offline-first Android assistant for ASHA health workers: voice input, risk flagging and vaccine tracking, on-device.",
-    badge: "Android, On-device AI",
-    tags: ["Kotlin", "Jetpack Compose", "TFLite", "Whisper"],
-    repo: "https://github.com/bhyreshbs/AshaSaathi",
-  },
-  {
-    name: "Voyiq",
-    summary: "AI trip planner and transport management platform with interactive maps, role-based access and Gemini itineraries.",
-    badge: "Full-stack, AI",
-    tags: ["Next.js", "React", "TypeScript", "LLM"],
-    repo: "https://github.com/bhyreshbs/Voyiq",
-    live: "https://voyiq-beryl.vercel.app",
-  },
-  {
-    name: "PDF-Flux",
-    summary: "Privacy-first PDF colour inverter with a live before/after preview and four inversion modes, built on Apache PDFBox.",
-    badge: "Web app, PDF",
-    tags: ["Java", "Spring Boot", "JavaScript", "Docker"],
-    repo: "https://github.com/bhyreshbs/PDF-Flux",
-  },
-  {
-    name: "KalaSethu",
-    summary: "Digital marketplace for Indian art: live auctions, artist verification and community forums, powered by Firebase.",
-    badge: "Full-stack, Marketplace",
-    tags: ["Next.js", "TypeScript", "Firebase", "Zustand"],
-    repo: "https://github.com/BUSETTY-SUGNESH/KalaSethu",
-    live: "https://kala-sethu.vercel.app",
-  },
-  {
-    name: "Smart Home IoT",
-    summary: "ESP32 door lock, lights and sensors with a motion-triggered OpenCV camera, controlled remotely through Blynk.",
-    badge: "IoT, Computer vision",
-    tags: ["ESP32", "C++", "Python", "OpenCV"],
-    repo: "https://github.com/bhyreshbs/Smart-Home-IoT",
-  },
-  {
+    id: "noti-files",
     name: "Noti-Files",
-    // The repo isn't public, so there is no description to draw from yet
-    summary: "A notes and files app, still under development. The write-up comes when it ships.",
-    badge: "Project",
-    tags: ["In progress"],
+    summary:
+      "A Windows tray app that tells you when a file is saved, renamed, moved or downloaded, with one click to open it. Local and offline.",
+    badge: "Windows, .NET",
     repo: "https://github.com/bhyreshbs/Noti-Files",
-    draft: true,
+    screen: { kind: "image", src: "/media/work/noti-files.webp" },
+  },
+  {
+    id: "coms",
+    name: "COMS",
+    summary:
+      "Plain-English cloud provisioning: an LLM parses the request, policy checks and approvals gate it, and every action is logged.",
+    badge: "AI, Cloud",
+    repo: "https://github.com/bhyreshbs/COMS---Cloud-Orchestrator-and-Management-System",
+    live: { label: "Live demo", href: "https://coas.onrender.com" },
+    screen: { kind: "image", src: "/media/work/coms.webp" },
+  },
+  {
+    id: "pdf-flux",
+    name: "PDF-Flux",
+    summary:
+      "A privacy-first PDF colour inverter on Apache PDFBox: four inversion modes, page ranges, batch uploads and a live before/after preview.",
+    badge: "Web app, Java",
+    repo: "https://github.com/bhyreshbs/PDF-Flux",
+    screen: { kind: "image", src: "/media/work/pdf-flux.webp" },
   },
 ];
 

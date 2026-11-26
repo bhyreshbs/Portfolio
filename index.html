@@ -38,6 +38,10 @@
         var r = document.documentElement;
         r.classList.add("dark");
         r.style.colorScheme = "dark";
+        // later visits in the session show no loading screen (Preloader): hide its prerendered copy
+        try {
+          if (sessionStorage.getItem("hasVisited")) r.classList.add("repeat-visit");
+        } catch (e) {}
       })();
     </script>
   </head>

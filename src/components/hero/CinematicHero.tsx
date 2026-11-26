@@ -74,9 +74,9 @@ export default function CinematicHero() {
   const s = useSpring(raw, { stiffness: 70, damping: 24, mass: 0.6, restDelta: 0.0005 });
 
   const t = useMotionValue(0);
-  // The text enters once the page is revealed: 0.5 s after the preloader on a first visit,
-  // 0.1 s on later ones (no preloader then)
-  const { show, delay } = useEntrance(0.5, 0.1);
+  // The text enters once the page is revealed, a beat into the desk's fade: 0.45 s into the loading
+  // screen's fade on a first visit, 0.35 s on later ones (no loading screen then)
+  const { show, delay } = useEntrance(0.45, 0.35);
   useEffect(() => {
     if (reduce) {
       t.set(1);

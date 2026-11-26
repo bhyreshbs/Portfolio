@@ -9,7 +9,7 @@ import Notices from "@/components/ui/Notices";
 import { SceneNetworkError, SmallScreenGate } from "@/components/ui/StatusPages";
 import SceneStop from "@/components/workbench/SceneStop";
 import { AboutPanel, ContactPanel, FeedbackPanel, FlipHint, SkillsHint, SkillsPanel, WorkPanel } from "@/components/workbench/panels";
-import { ABOUT } from "@/lib/content";
+import { ABOUT, PROJECTS } from "@/lib/content";
 
 /** The whole site: one page of camera stops over the 3D desk (was app/layout.tsx + app/page.tsx). */
 export default function App() {
@@ -54,9 +54,11 @@ export default function App() {
           id="projects"
           label="The monitor"
           title="Work"
-          lede="Fraud detection graphs, an offline assistant for health workers, plain-English cloud provisioning and more."
+          lede="Five projects, from low-light image restoration to a plain-English cloud console. Each one takes the monitor in turn."
           wide
-          tail
+          hold
+          holdScreens={3}
+          steps={PROJECTS.length}
         >
           <WorkPanel />
         </SceneStop>

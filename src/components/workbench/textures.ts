@@ -1,8 +1,9 @@
 import * as THREE from "three";
 
 /**
- * Procedural textures for the Workbench, drawn on 2D canvases at load time.
- * Seeded, so every visit draws exactly the same desk.
+ * Live screen textures for the Workbench (laptop terminal, tablet handwriting), drawn on 2D
+ * canvases. The monitor's picture is in monitorScreen.ts. Seeded where random, so every visit
+ * draws the same.
  */
 
 function rng(seed: number) {
@@ -13,63 +14,6 @@ function rng(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
-
-function canvasTexture(w: number, h: number, draw: Draw) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  draw(c.getContext("2d")!, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
-/** Monitor wallpaper: desert ridges at blue hour, after the sun has gone, fading into cool haze. */
-export function wallpaperTexture() {
-  return canvasTexture(1600, 900, (g, w, h) => {
-    const r = rng(3);
-    const sky = g.createLinearGradient(0, 0, 0, h * 0.72);
-    sky.addColorStop(0, "#141d33");
-    sky.addColorStop(0.45, "#3f5478");
-    sky.addColorStop(0.8, "#8ea3c4");
-    sky.addColorStop(1, "#c9d4e6");
-    g.fillStyle = sky;
-    g.fillRect(0, 0, w, h);
-
-    // the last light low over the ridges, cool, with no sun disc
-    const sx = w * 0.64;
-    const sy = h * 0.68;
-    const haze = g.createRadialGradient(sx, sy, 10, sx, sy, 460);
-    haze.addColorStop(0, "rgba(226,234,246,0.7)");
-    haze.addColorStop(0.2, "rgba(200,214,236,0.35)");
-    haze.addColorStop(1, "rgba(180,196,224,0)");
-    g.fillStyle = haze;
-    g.fillRect(0, 0, w, h);
-
-    // ridges, far to near
-    const ridges: [string, number, number, number][] = [
-      ["rgba(126,128,150,0.85)", 0.62, 40, 0.004],
-      ["rgba(92,90,108,0.92)", 0.68, 55, 0.006],
-      ["#3f4352", 0.75, 45, 0.009],
-      ["#25262e", 0.84, 30, 0.012],
-    ];
-    for (const [color, base, amp, freq] of ridges) {
-      const phase = r() * 10;
-      g.fillStyle = color;
-      g.beginPath();
-      g.moveTo(0, h);
-      for (let x = 0; x <= w; x += 8) {
-        const y = h * base - Math.abs(Math.sin(x * freq + phase)) * amp - Math.sin(x * freq * 2.7 + phase) * amp * 0.35;
-        g.lineTo(x, y);
-      }
-      g.lineTo(w, h);
-      g.fill();
-    }
-  });
 }
 
 /** One line of terminal output. */

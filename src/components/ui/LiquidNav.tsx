@@ -30,8 +30,8 @@ const PLATE =
  * slides the plate open to the right and lists the stops around the desk (the section navigation).
  */
 export default function LiquidNav() {
-  // enters 0.6 s after the reveal on a first visit (0.1 s on later ones)
-  const { show, delay } = useEntrance(0.6, 0.1);
+  // enters just after the hero text, a moment into the reveal
+  const { show, delay } = useEntrance(0.75, 0.6);
   const theme = useScene((s) => s.theme);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);

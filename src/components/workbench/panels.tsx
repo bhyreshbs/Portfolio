@@ -23,15 +23,16 @@ import {
 } from "react-icons/si";
 import { FaLinkedin } from "react-icons/fa";
 import { VscTerminalPowershell } from "react-icons/vsc";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
 import { Download, Mail, PenLine, RotateCw, SquareTerminal } from "lucide-react";
-import { holdProgress } from "@/utils/scenePath";
+import { holdProgress, pathProgress, scrollToHold, stopIndex } from "@/utils/scenePath";
 import { SKILL_FLAGS, skillCommand, skillOutput } from "@/utils/skillsTerminal";
 import { useScene } from "@/state/sceneStore";
 import { cn } from "@/utils/cn";
 import { setPerfPreference, usePerfPreference, type PerfPreference } from "@/utils/lowEnd";
-import { ABOUT, CONTACT, GITHUB_REPOS, PROJECTS } from "@/lib/content";
+import { ABOUT, CONTACT, GITHUB_REPOS, PROJECTS, type Project } from "@/lib/content";
+import { useBrowser } from "@/utils/browser";
 import { FEEDBACK_MAX, feedbackConfigured, sendFeedback } from "@/lib/feedback";
 
 /*
@@ -214,34 +215,134 @@ function TextLink({ href, children }: { href: string; children: React.ReactNode 
   );
 }
 
-export function WorkPanel() {
-  const projects = PROJECTS;
+// Row height of the Work list: every row is this tall, so the indicator moves in whole rows
+const WORK_ROW = 56;
+// Depth by distance from the current project: the current name is full size, the rest step back
+const WORK_SCALE = [1, 0.5, 0.42, 0.38, 0.36];
+const WORK_FADE = [1, 0.55, 0.36, 0.26, 0.2];
+
+/**
+ * An extension's store link for the visitor's browser (utils/browser): Edge gets the Edge
+ * Add-ons page, Firefox the Firefox one; where it isn't published yet (Chrome) a quiet note
+ * instead of a link. Other browsers get every link there is.
+ */
+function StoreLinks({ project }: { project: Project }) {
+  const browser = useBrowser();
+  const stores = project.stores;
+  if (!stores) return null;
+  const mine = stores[browser];
+  if (mine) {
+    return "note" in mine ? (
+      <span className="font-mono text-xs text-ink-3">{mine.note}</span>
+    ) : (
+      <TextLink href={mine.href}>{mine.label}</TextLink>
+    );
+  }
   return (
     <>
-      <ol className="divide-y divide-ink/10 border-y border-ink/10">
-        {projects.map((p) => (
-          <li key={p.name} className="py-4">
-            <div className="flex items-baseline justify-between gap-4">
-              <h3 className={cn("text-[17px] font-medium", p.draft ? "text-ink-2" : "text-ink")}>{p.name}</h3>
-              {/* unfinished projects are listed, marked, without links to a write-up that isn't there */}
-              <span className="shrink-0 font-mono text-xs text-ink-3">
-                {p.draft ? "Coming soon" : p.badge}
-              </span>
-            </div>
-            <p className="mt-1 text-sm leading-relaxed text-ink-2">{p.summary}</p>
-            {!p.draft && (
-              <div className="mt-2 flex gap-4">
-                <TextLink href={p.repo}>Code</TextLink>
-                {p.live && <TextLink href={p.live}>Live demo</TextLink>}
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-      <div className="mt-4">
-        <TextLink href={GITHUB_REPOS}>All repositories on GitHub</TextLink>
-      </div>
+      {Object.values(stores).map((s) =>
+        s && "href" in s ? (
+          <TextLink key={s.href} href={s.href}>
+            {s.label}
+          </TextLink>
+        ) : null,
+      )}
     </>
+  );
+}
+
+/** Which project the Work hold is on: the hold is split into one equal step per project. */
+function useWorkIndex() {
+  useEffect(() => {
+    const n = PROJECTS.length;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const k = stopIndex("work");
+      if (k < 0) return;
+      const i = pathProgress() < k ? 0 : Math.min(n - 1, Math.floor(holdProgress("work") * n));
+      if (useScene.getState().project !== i) useScene.getState().set({ project: i });
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
+}
+
+/**
+ * The Work section: one project at a time, in step with the monitor. A vertical list of names,
+ * the current one large and the others smaller and fainter the further away they are, with a bar
+ * that slides down the list to it (the navbar's marker, turned vertical). Under the list, the
+ * current project's details. Scrolling steps through the projects; a name scrolls to its step.
+ */
+export function WorkPanel() {
+  useWorkIndex();
+  const active = useScene((s) => s.project);
+  const n = PROJECTS.length;
+  const p = PROJECTS[active] ?? PROJECTS[0];
+
+  return (
+    <div>
+      <ol className="relative" style={{ height: WORK_ROW * n }}>
+        {/* the indicator: one bar that slides to the current row */}
+        <span
+          aria-hidden
+          className="absolute left-0 top-0 w-[2px] rounded-full bg-ink transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
+          style={{ height: WORK_ROW - 16, transform: `translateY(${active * WORK_ROW + 8}px)` }}
+        />
+        <span aria-hidden className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-ink/10" />
+        {PROJECTS.map((proj, i) => {
+          const d = Math.min(Math.abs(i - active), WORK_SCALE.length - 1);
+          return (
+            <li key={proj.id} style={{ height: WORK_ROW }}>
+              <button
+                type="button"
+                onClick={() => scrollToHold("work", (i + 0.5) / n)}
+                aria-current={i === active ? "true" : undefined}
+                className="group flex h-full w-full items-center gap-4 pl-5 text-left"
+              >
+                <span
+                  className={cn(
+                    "w-6 shrink-0 font-mono text-[11px] tabular-nums transition-colors duration-300",
+                    i === active ? "text-ink" : "text-ink-3 group-hover:text-ink-2",
+                  )}
+                >
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span
+                  className="origin-left whitespace-nowrap font-display text-[48px] leading-none text-ink transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:opacity-80"
+                  style={{ transform: `scale(${WORK_SCALE[d]}) translateX(${d * 10}px)`, opacity: WORK_FADE[d] }}
+                >
+                  {proj.name}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      {/* the current project: what it is, and where to see it */}
+      <div aria-live="polite" className="mt-6 min-h-[8.5rem] border-t border-ink/10 pt-4">
+        <motion.div key={p.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
+          <p className="font-mono text-xs text-ink-3">{p.badge}</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{p.summary}</p>
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <TextLink href={p.repo}>Code</TextLink>
+            {p.live && <TextLink href={p.live.href}>{p.live.label}</TextLink>}
+            <StoreLinks project={p} />
+            <TextLink href={GITHUB_REPOS}>All repositories</TextLink>
+          </div>
+        </motion.div>
+      </div>
+    </div>
   );
 }
 

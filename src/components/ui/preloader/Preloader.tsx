@@ -8,6 +8,11 @@ import { isRepeatVisit } from "@/utils/visited";
 const MIN_MS = 600;
 /** Longest wait: past this the page is revealed anyway, so a slow network can't trap visitors */
 const MAX_MS = 8000;
+/** Later visits show no loading screen, but still wait (this long at most) for the desk, so it
+ *  arrives with the text instead of popping in behind it */
+const REPEAT_MAX_MS = 3000;
+/** The loading screen's fade out; the page's entrance starts with it */
+const FADE_S = 0.9;
 
 const noSubscribe = () => () => {};
 const serverValue = () => false;
@@ -15,10 +20,12 @@ const serverValue = () => false;
 /**
  * First-visit loading screen (fix.md 2.1). It stays up until the 3D scene is ready (every
  * model loaded and every shader compiled, see Scene's ReadyGate), for at least MIN_MS and at
- * most MAX_MS. The bar follows the real asset progress. On exit it slides away and marks the
- * page revealed, which starts the entrance animations (hero text, nav, rail, camera intro).
- * Later visits in the session show no preloader; the page is revealed at once and the scene
- * fades in when ready.
+ * most MAX_MS. The bar follows the real asset progress. On exit it fades out, and the page is
+ * marked revealed as the fade begins, so the desk (its camera settling, see Scene's Rig), the
+ * hero text and the navbar come in through it: one continuous reveal, not a curtain lifting off
+ * a finished page.
+ * Later visits in the session show no loading screen: the page waits for the desk (at most
+ * REPEAT_MAX_MS) and then reveals it all together, the desk fading in as the text enters.
  */
 export default function Preloader() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -32,10 +39,16 @@ export default function Preloader() {
   const [timedOut, setTimedOut] = useState(false);
   const [done, setDone] = useState(false);
 
-  // Later visits: nothing to wait behind
+  // Later visits: no loading screen, but the reveal still waits for the desk
   useEffect(() => {
-    if (repeatVisit) useScene.getState().set({ revealed: true });
-  }, [repeatVisit]);
+    if (!repeatVisit) return;
+    if (ready || failed) {
+      useScene.getState().set({ revealed: true });
+      return;
+    }
+    const max = setTimeout(() => useScene.getState().set({ revealed: true }), REPEAT_MAX_MS);
+    return () => clearTimeout(max);
+  }, [repeatVisit, ready, failed]);
 
   useEffect(() => {
     if (repeatVisit) return;
@@ -59,14 +72,14 @@ export default function Preloader() {
           } catch {
             // storage blocked: the next visit shows the preloader again
           }
-          useScene.getState().set({ revealed: true });
           setDone(true);
         },
       });
       tl.set(barRef.current, { transition: "none" }) // the CSS width easing would fight the tween
         .to(barRef.current, { width: "100%", duration: 0.25, ease: "power2.out" })
-        // Slide the entire preloader up and out
-        .to(containerRef.current, { yPercent: -100, duration: 0.8, ease: "power4.inOut" }, "+=0.1");
+        // the page's entrance starts as the loading screen begins to fade
+        .call(() => useScene.getState().set({ revealed: true }), undefined, "+=0.05")
+        .to(containerRef.current, { opacity: 0, duration: FADE_S, ease: "power2.inOut" }, "<");
     },
     { dependencies: [exit], scope: containerRef },
   );
@@ -76,7 +89,9 @@ export default function Preloader() {
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-canvas text-white"
+      // `.preloader`: hidden before first paint on later visits (index.html), so the prerendered copy
+      // doesn't flash up until the page's script removes it
+      className="preloader fixed inset-0 z-[100] flex flex-col items-center justify-center bg-canvas text-white"
     >
       <div className="w-full max-w-md px-8 flex flex-col gap-6">
         <div className="flex items-end justify-between font-mono text-xs text-white/50">

@@ -25,8 +25,10 @@ export default function SceneStop({
   aside,
   wide = false,
   hold = false,
+  holdScreens = 1,
   tail = false,
   tuck = false,
+  steps,
   children,
 }: {
   stop: StopId;
@@ -40,10 +42,14 @@ export default function SceneStop({
   /** Wider panel for list-heavy sections */
   wide?: boolean;
   hold?: boolean;
+  /** Screens of scrolling the hold lasts (side-by-side layouts), for a moment in several steps */
+  holdScreens?: number;
   /** Room after the last line on side-by-side layouts, for a section taller than the screen */
   tail?: boolean;
   /** Start inside the previous section's empty lower part on side-by-side layouts */
   tuck?: boolean;
+  /** The hold is a sequence of this many steps (scroll/autoSnap snaps step by step) */
+  steps?: number;
   children?: React.ReactNode;
 }) {
   const bodySurface = "max-md:-mx-3 max-md:rounded-[16px] max-md:border max-md:border-ink/10 max-md:bg-canvas/95 max-md:p-3";
@@ -52,8 +58,10 @@ export default function SceneStop({
     <section
       id={id}
       data-stop={stop}
+      data-steps={steps}
       aria-labelledby={`${id}-title`}
-      className={cn("relative z-10", hold && "md:h-[200svh]", tuck && "md:-mt-[12svh]")}
+      className={cn("relative z-10", hold && "md:h-[calc((var(--hold-screens)+1)*100svh)]", tuck && "md:-mt-[12svh]")}
+      style={hold ? ({ "--hold-screens": holdScreens } as React.CSSProperties) : undefined}
     >
       <div
         className={cn(
@@ -72,19 +80,14 @@ export default function SceneStop({
           <p className="mt-4 text-[17px] leading-[1.6] text-ink-2">{lede}</p>
           {aside && <div className="mt-4">{aside}</div>}
           {children && (
-            // Phones: the object sits below the heading, so leave it a window and let the body
-            // scroll up over the scene on its own quiet surface
-            <div className={cn("mt-8", hold ? "max-md:hidden" : cn("max-md:mt-[48svh]", bodySurface))}>{children}</div>
+            // Phones (layout under development, see SmallScreenGate): the object sits below the
+            // heading, so leave it a window and let the body scroll up over the scene on its own
+            // surface. Hold stops rendered their body a second time for phones; that copy is gone
+            // until the phone layout is built, so every panel exists once.
+            <div className={cn("mt-8", !hold && cn("max-md:mt-[48svh]", bodySurface))}>{children}</div>
           )}
         </div>
       </div>
-
-      {/* Phones, hold stops: the body follows the moment instead of covering it */}
-      {hold && children && (
-        <div className="relative px-6 pb-32 pt-[95svh] md:hidden">
-          <div className={bodySurface}>{children}</div>
-        </div>
-      )}
     </section>
   );
 }

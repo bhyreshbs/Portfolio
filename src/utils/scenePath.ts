@@ -89,6 +89,22 @@ export function holdProgress(id: StopId, y = scrollRef.y) {
   return clamp01((y - start) / Math.max(1, end - start));
 }
 
+/**
+ * Go to a point in a stop's hold (0 its start, 1 its end) directly, like a navbar jump: the scroll
+ * lands at once, so a step-by-step hold (the Work projects) goes straight from one step to the
+ * other without passing the ones between. The camera stays where it is (same stop).
+ */
+export function scrollToHold(id: StopId, fraction: number) {
+  ensureMeasured();
+  const { stops, anchors } = useScene.getState();
+  const k = stops.indexOf(id);
+  if (k < 0) return;
+  const vh = window.innerHeight;
+  const start = anchors[k];
+  const end = k + 1 < anchors.length ? anchors[k + 1] - travelInto(anchors, k + 1, vh) : document.documentElement.scrollHeight - vh;
+  jumpScrollTo(start + (end - start) * clamp01(fraction));
+}
+
 /** Index of a stop on the path (-1 if it isn't on the page). */
 export function stopIndex(id: StopId) {
   ensureMeasured();

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { holdProgress, pathProgress, stopIndex } from "@/utils/scenePath";
 import { cameraJump, markSceneDirty, useScene } from "@/state/sceneStore";
 import { skillCommand, skillOutput, type SkillFlag } from "@/utils/skillsTerminal";
-import { handwritingScreen, terminalScreen, TERM_COLORS, type TermLine, wallpaperTexture } from "./textures";
+import { handwritingScreen, terminalScreen, TERM_COLORS, type TermLine } from "./textures";
+import { MonitorPicture } from "./monitorScreen";
 import { MODELS, useBaked, useScreenGeometry } from "./models";
 import { CARD, STYLUS, TABLET_SCREEN, type V3 } from "./layout";
 
@@ -41,15 +42,35 @@ function flipV<T extends THREE.Texture>(t: T): T {
   return t;
 }
 
-/** The monitor's picture: a desert at sunset, drawn once on a canvas (16:9, like the panel). */
+/**
+ * The monitor's picture (monitorScreen.ts): the wallpaper until the camera lands on the monitor,
+ * then it slides up and the Work section's projects take the screen, one per step of the scroll.
+ */
 export function MonitorScreen() {
   const geometry = useScreenGeometry("screen_monitor");
-  const wallpaper = useMemo(() => flipV(wallpaperTexture()), []);
+  // suspends like the models, so the scene is "ready" only with the wallpaper in place
+  const wallpaper = useLoader(THREE.ImageLoader, "/media/wallpaper.webp");
+  const picture = useMemo(() => new MonitorPicture(wallpaper), [wallpaper]);
+  useEffect(() => () => picture.dispose(), [picture]);
+  // the project pictures are for the Work stop: fetched once the desk is up, not alongside it
+  const ready = useScene((s) => s.ready);
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => picture.preload(gl), 1500);
+    return () => clearTimeout(t);
+  }, [ready, picture, gl]);
+
+  useFrame(() => {
+    const k = stopIndex("work");
+    // open while the camera is at the Work stop (not on the way in or out)
+    const open = k >= 0 && Math.abs(pathProgress() - k) < 0.04;
+    if (picture.update(performance.now(), open, useScene.getState().project)) markSceneDirty();
+  });
+
   if (!geometry) return null;
   return (
-    <mesh geometry={geometry}>
-      <meshBasicMaterial map={wallpaper} toneMapped={false} />
-    </mesh>
+    <mesh geometry={geometry} material={picture.material} />
   );
 }
 
@@ -355,6 +376,9 @@ const smooth01 = (x: number) => x * x * (3 - 2 * x);
  * from the card to the About camera (see POSES.about in Scene.tsx), so it comes toward the viewer.
  */
 export const CARD_LIFT: V3 = [-0.02, 0.0206, 0.0644];
+/** Extra rise and forward move at the middle of the turn (none at its ends), so the card's edges
+ *  clear the stand's side panels while it is edge-on to them */
+const CARD_TURN_CLEAR: V3 = [0, 0.045, 0.045];
 
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
@@ -387,29 +411,37 @@ export function Polaroid() {
     if (k < 0 || !group.current) return;
     const p = pathProgress();
     const hold = holdProgress("about");
-    // Picked up as the camera arrives, turned over during the hold, and set back down (the right
-    // way up) over the last fifth of the hold, while the camera is still on it. Setting it down
-    // during the flight to Skills put a second motion (the card spinning) inside the camera move.
-    const settle = 1 - smooth01(clamp01((hold - 0.8) / 0.2));
-    const lift = p > k + 1e-3 ? 0 : Math.min(smooth01(clamp01(1 - (k - p) / 0.5)), settle);
-    const flip = p > k + 1e-3 ? 0 : smooth01(clamp01((hold - 0.15) / 0.35)) * settle;
+    // Picked up as the camera arrives, turned over during the hold, and put back while the camera
+    // is still on it (not during the flight to Skills, which put a second motion in the camera move).
+    // Putting back happens in order: first turned the right way up while still held up, then set
+    // down. Lowering and turning at once swung the card's edges through the stand's side panels.
+    const unturn = 1 - smooth01(clamp01((hold - 0.76) / 0.12));
+    const setDown = 1 - smooth01(clamp01((hold - 0.9) / 0.1));
+    const lift = p > k + 1e-3 ? 0 : Math.min(smooth01(clamp01(1 - (k - p) / 0.5)), setDown);
+    const flip = p > k + 1e-3 ? 0 : smooth01(clamp01((hold - 0.15) / 0.35)) * unturn;
     const m = motion.current;
     const ease = 1 - Math.exp(-Math.min(dt, 1 / 30) * 5); // capped: see the camera rig
     m.lift += (lift - m.lift) * ease;
     m.flip += (flip - m.flip) * ease;
 
+    // Whatever the scroll does (the two ease separately), a card part way through its turn is held
+    // fully up, and rises and comes forward a little more at mid-turn, where it is widest front to
+    // back: its edges clear the stand's panels.
+    const turning = Math.sin(Math.PI * clamp01(m.flip));
+    const held = Math.max(m.lift, Math.min(1, turning * 3));
+
     // picked up: drawn toward the About camera, a little more upright, slightly askew; then turned over
     // about its own upright axis. (rest * Rx * Ry * Rz: the turn happens in the card's own frame.)
     group.current.position.set(
-      CARD.position[0] + m.lift * CARD_LIFT[0],
-      CARD.position[1] + m.lift * CARD_LIFT[1],
-      CARD.position[2] + m.lift * CARD_LIFT[2],
+      CARD.position[0] + held * CARD_LIFT[0],
+      CARD.position[1] + held * CARD_LIFT[1] + turning * CARD_TURN_CLEAR[1],
+      CARD.position[2] + held * CARD_LIFT[2] + turning * CARD_TURN_CLEAR[2],
     );
     group.current.quaternion
       .copy(q.rest)
-      .multiply(q.rx.setFromAxisAngle(AXIS_X, m.lift * 0.1))
+      .multiply(q.rx.setFromAxisAngle(AXIS_X, held * 0.1))
       .multiply(q.ry.setFromAxisAngle(AXIS_Y, m.flip * Math.PI))
-      .multiply(q.rz.setFromAxisAngle(AXIS_Z, -m.lift * 0.06));
+      .multiply(q.rz.setFromAxisAngle(AXIS_Z, -held * 0.06));
     if (Math.abs(lift - m.lift) > 1e-4 || Math.abs(flip - m.flip) > 1e-4) {
       markSceneDirty();
       state.invalidate();

@@ -23,7 +23,7 @@ interface SceneState {
   /** Stops present on the page, in DOM order, and the scroll position where each one starts */
   stops: StopId[];
   anchors: number[];
-  /** Active project on the monitor (fix.md Phase 6) */
+  /** Project the Work section is on (its list and the monitor follow it) */
   project: number;
   /** Assets loaded and shaders compiled; the scene draws nothing before this */
   ready: boolean;

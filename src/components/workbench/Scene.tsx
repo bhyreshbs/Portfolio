@@ -705,6 +705,10 @@ export default function WorkbenchScene({
 
   return (
     <Canvas
+      // R3F wraps the canvas in a full-screen element with overflow: hidden. That makes it a scroll
+      // box, and Chrome sent the page keys (arrows, Page Up/Down, Space) to it instead of the page,
+      // where they did nothing. `clip` clips the same way without being a scroll box.
+      style={{ overflow: "clip" }}
       dpr={dpr}
       frameloop="demand"
       camera={{ fov: 30, near: 0.02, far: 20, position: INTRO_FROM.wide }}

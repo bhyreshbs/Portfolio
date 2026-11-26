@@ -37,6 +37,7 @@ export default function Workbench() {
   const theme = useScene((s) => s.theme);
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
   const ready = useScene((s) => s.ready);
+  const revealed = useScene((s) => s.revealed);
   // Read once per load: the preloader sets this flag as it exits
   const [visited] = useState(isRepeatVisit);
   const sceneError = useScene((s) => s.sceneError);
@@ -50,8 +51,14 @@ export default function Workbench() {
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 bg-canvas">
-      {/* The scene fades in once it is ready (every shader compiled), instead of popping in */}
-      <div className={cn("absolute inset-0 transition-opacity duration-500", ready ? "opacity-100" : "opacity-0")}>
+      {/* The scene fades in once it is ready (every shader compiled) and the page is revealed, slowly
+          and with the camera settling at the same time (Scene's Rig), instead of popping in */}
+      <div
+        className={cn(
+          "absolute inset-0 transition-opacity duration-[1400ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+          ready && revealed ? "opacity-100" : "opacity-0",
+        )}
+      >
         {canDraw && !sceneError && (
           // A chunk or model that fails to download, or a scene that throws, ends here instead of
           // taking the page down: a network failure gets the network error page, anything else a notice
