@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { notify } from "@/state/notices";
 import type { PerfTier } from "@/utils/lowEnd";
 import type { SkillFlag } from "@/utils/skillsTerminal";
 
@@ -39,6 +40,13 @@ interface SceneState {
   feedback: string;
   /** performance.now() of the last edit, so the pen knows when the visitor is mid-sentence */
   feedbackAt: number;
+  /**
+   * Why the 3D desk isn't showing: it couldn't be downloaded (a page over the site, see
+   * StatusPages), the browser has no WebGL, or it failed some other way (both a notice)
+   */
+  sceneError: null | "network" | "webgl" | "scene";
+  /** The visitor chose to carry on without the desk after a network error */
+  sceneErrorDismissed: boolean;
   set: (p: Partial<Omit<SceneState, "set">>) => void;
 }
 
@@ -56,11 +64,21 @@ export const useScene = create<SceneState>((set) => ({
   skillFlag: "all",
   feedback: "",
   feedbackAt: 0,
+  sceneError: null,
+  sceneErrorDismissed: false,
   set: (p) => set(p),
 }));
 
 /** Scroll position, written by ScrollTrigger (scroll/setupScroll.ts). Never React state. */
 export const scrollRef = { y: 0, progress: 0, velocity: 0 };
+
+/**
+ * A navigation jump (utils/scenePath scrollToStop). The scroll position goes straight to the
+ * stop; the camera (Rig in Scene) then flies there on a timed path of its own instead of
+ * following the scroll, so it never passes the stops in between. `pending` until the Rig picks
+ * it up, `active` while the flight runs. `y` is the scroll position the jump went to.
+ */
+export const cameraJump = { pending: false, active: false, y: 0, at: 0 };
 
 /*
  * Change counter for things in the 3D scene that change without the camera moving (the laptop
@@ -91,7 +109,23 @@ export const renderStats = { frames: 0 };
  */
 const THEME_KEY = "theme";
 
+/**
+ * The light theme is under development: the desk is only baked for night, so asking for it
+ * shows a "coming soon" notice and changes nothing. Flip this once the daylight bake is in.
+ */
+export const LIGHT_THEME_READY = false;
+
 export function setTheme(theme: Theme) {
+  if (theme === "light" && !LIGHT_THEME_READY) {
+    notify({
+      id: "light-theme",
+      tone: "dev",
+      label: "Coming soon",
+      text: "The light theme is under development. The 3D desk is only lit for night so far, so the site stays dark for now.",
+      ttl: 6000,
+    });
+    return;
+  }
   const root = document.documentElement;
   // like next-themes' disableTransitionOnChange: no colour transitions mid-switch
   const freeze = document.createElement("style");

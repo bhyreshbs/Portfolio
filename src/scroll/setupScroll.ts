@@ -4,6 +4,8 @@ import Lenis from "lenis";
 import { scrollRef, useScene, type StopId } from "@/state/sceneStore";
 import { setLenis } from "@/utils/lenis";
 import { ensureMeasured } from "@/utils/scenePath";
+import { setupShotText } from "@/scroll/shotText";
+import { setupAutoSnap } from "@/scroll/autoSnap";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -64,7 +66,16 @@ export function setupScroll(smooth: boolean) {
   triggers.push(page);
   write(page);
 
+  // section text that holds and focuses with the camera (after `write`, so it starts from the real position)
+  const stopShotText = setupShotText();
+  // never left stopped part way between two sections (smooth scrolling only: lite keeps plain scroll)
+  // (dev only: ?nosnap turns it off, for stepping through a flight frame by frame)
+  const noSnap = import.meta.env.DEV && new URLSearchParams(window.location.search).has("nosnap");
+  const stopAutoSnap = lenis && !noSnap ? setupAutoSnap(lenis) : null;
+
   return () => {
+    stopShotText();
+    stopAutoSnap?.();
     triggers.forEach((t) => t.kill());
     if (tick) gsap.ticker.remove(tick);
     setLenis(null);

@@ -1,8 +1,5 @@
-import { motion } from "framer-motion";
 import { cn } from "@/utils/cn";
 import type { StopId } from "@/utils/scenePath";
-
-const EASE = [0.16, 1, 0.3, 1] as const;
 
 /**
  * One camera stop on the page: the camera rests on this stop's object while its panel
@@ -13,6 +10,11 @@ const EASE = [0.16, 1, 0.3, 1] as const;
  * `hold` adds a screen of scrolling while the camera rests, for an in-place moment on the
  * object (e.g. the polaroid turning over). The panel stays pinned meanwhile; on phones the
  * heading stays pinned over the object and the panel body follows after the moment.
+ *
+ * On side-by-side layouts the panel holds still and comes into and out of focus with the camera
+ * (scroll/shotText), so the space between sections is never seen as empty page. `tail` gives a
+ * long section room after its last line, so it is read before the camera sets off and the text
+ * defocuses; `tuck` starts a section partly inside the empty lower part of the one before.
  */
 export default function SceneStop({
   stop,
@@ -23,6 +25,8 @@ export default function SceneStop({
   aside,
   wide = false,
   hold = false,
+  tail = false,
+  tuck = false,
   children,
 }: {
   stop: StopId;
@@ -36,23 +40,29 @@ export default function SceneStop({
   /** Wider panel for list-heavy sections */
   wide?: boolean;
   hold?: boolean;
+  /** Room after the last line on side-by-side layouts, for a section taller than the screen */
+  tail?: boolean;
+  /** Start inside the previous section's empty lower part on side-by-side layouts */
+  tuck?: boolean;
   children?: React.ReactNode;
 }) {
   const bodySurface = "max-md:-mx-3 max-md:rounded-[16px] max-md:border max-md:border-ink/10 max-md:bg-canvas/95 max-md:p-3";
 
   return (
-    <section id={id} data-stop={stop} aria-labelledby={`${id}-title`} className={cn("relative z-10", hold && "md:h-[200svh]")}>
+    <section
+      id={id}
+      data-stop={stop}
+      aria-labelledby={`${id}-title`}
+      className={cn("relative z-10", hold && "md:h-[200svh]", tuck && "md:-mt-[12svh]")}
+    >
       <div
         className={cn(
           "page-gutter flex items-start pt-28 md:items-center",
-          hold ? "sticky top-0 h-[100svh] md:pt-0" : "min-h-[100svh] pb-32 md:py-16"
+          hold ? "sticky top-0 h-[100svh] md:pt-0" : cn("min-h-[100svh] pb-32 md:py-16", tail && "md:pb-[40svh]")
         )}
       >
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.7, ease: EASE }}
+        <div
+          data-panel
           className={cn("w-full", wide ? "max-w-[32rem]" : "max-w-[28rem]")}
         >
           <p className="font-mono text-xs text-ink-3">{label}</p>
@@ -66,7 +76,7 @@ export default function SceneStop({
             // scroll up over the scene on its own quiet surface
             <div className={cn("mt-8", hold ? "max-md:hidden" : cn("max-md:mt-[48svh]", bodySurface))}>{children}</div>
           )}
-        </motion.div>
+        </div>
       </div>
 
       {/* Phones, hold stops: the body follows the moment instead of covering it */}

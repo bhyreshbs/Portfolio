@@ -9,7 +9,6 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { scrollToStop } from "@/utils/scenePath";
 import { useEntrance } from "@/utils/visited";
 
@@ -101,7 +100,7 @@ export default function CinematicHero() {
         <div className="page-gutter flex h-full items-start pt-28 md:items-center md:pt-16">
           <div className="w-full">
             {/* Text, over the dark left side of the desk scene */}
-            <div className="max-w-[36rem]">
+            <div data-panel className="max-w-[36rem]">
               <motion.p style={role} className="text-[15px] text-ink-2">
                 AI and machine learning engineer
               </motion.p>
@@ -127,19 +126,17 @@ export default function CinematicHero() {
                     e.preventDefault();
                     scrollToStop("work");
                   }}
-                  className="group inline-flex h-11 items-center gap-2 rounded-[10px] bg-ink px-5 text-[15px] font-medium text-canvas shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] transition-colors duration-200 hover:bg-ink/85"
+                  className="inline-flex h-11 items-center rounded-[10px] bg-ink px-5 text-[15px] font-medium text-canvas shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] transition-colors duration-200 hover:bg-ink/85"
                 >
                   See selected work
-                  <ArrowDown size={16} strokeWidth={1.75} className="transition-transform duration-200 group-hover:translate-y-0.5" />
                 </a>
                 <a
                   href="/Resume.pdf"
                   target="_blank"
                   rel="noreferrer"
-                  className="group inline-flex h-11 items-center gap-2 rounded-[10px] px-4 text-[15px] text-ink-2 transition-colors duration-200 hover:bg-ink/[0.06] hover:text-ink"
+                  className="inline-flex h-11 items-center rounded-[10px] px-4 text-[15px] text-ink-2 transition-colors duration-200 hover:bg-ink/[0.06] hover:text-ink"
                 >
-                  Résumé
-                  <ArrowUpRight size={16} strokeWidth={1.75} className="text-ink-3 transition-colors duration-200 group-hover:text-ink" />
+                  Resume
                 </a>
               </motion.div>
             </div>

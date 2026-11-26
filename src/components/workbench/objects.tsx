@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { holdProgress, pathProgress, stopIndex } from "@/utils/scenePath";
-import { markSceneDirty, useScene } from "@/state/sceneStore";
+import { cameraJump, markSceneDirty, useScene } from "@/state/sceneStore";
 import { skillCommand, skillOutput, type SkillFlag } from "@/utils/skillsTerminal";
 import { handwritingScreen, terminalScreen, TERM_COLORS, type TermLine, wallpaperTexture } from "./textures";
 import { MODELS, useBaked, useScreenGeometry } from "./models";
@@ -120,8 +120,9 @@ export function LaptopScreen() {
     const t = state.clock.elapsedTime;
     const flag = useScene.getState().skillFlag;
 
-    // Arriving, or a new flag picked while here: start a fresh run
-    if (away < 0.15 && (!r.active || r.flag !== flag)) {
+    // Arriving, or a new flag picked while here: start a fresh run. After a navigation jump,
+    // wait for the camera to land first, so the typing and its redraws don't share the flight
+    if (away < 0.15 && (!r.active || r.flag !== flag) && !cameraJump.pending && !cameraJump.active) {
       const job = runFor(flag);
       r.fromFlag = r.active;
       r.active = true;
@@ -384,9 +385,14 @@ export function Polaroid() {
   useFrame((state, dt) => {
     const k = stopIndex("about");
     if (k < 0 || !group.current) return;
-    const lift = smooth01(clamp01(1 - Math.abs(pathProgress() - k) / 0.5));
-    // turned over during the hold; set back down (the right way up) as the camera leaves
-    const flip = smooth01(clamp01((holdProgress("about") - 0.15) / 0.35)) * clamp01(lift * 2);
+    const p = pathProgress();
+    const hold = holdProgress("about");
+    // Picked up as the camera arrives, turned over during the hold, and set back down (the right
+    // way up) over the last fifth of the hold, while the camera is still on it. Setting it down
+    // during the flight to Skills put a second motion (the card spinning) inside the camera move.
+    const settle = 1 - smooth01(clamp01((hold - 0.8) / 0.2));
+    const lift = p > k + 1e-3 ? 0 : Math.min(smooth01(clamp01(1 - (k - p) / 0.5)), settle);
+    const flip = p > k + 1e-3 ? 0 : smooth01(clamp01((hold - 0.15) / 0.35)) * settle;
     const m = motion.current;
     const ease = 1 - Math.exp(-Math.min(dt, 1 / 30) * 5); // capped: see the camera rig
     m.lift += (lift - m.lift) * ease;

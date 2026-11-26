@@ -1,5 +1,5 @@
 /*
- * The camera path, shared by the 3D camera (Workbench) and the navigation (SceneRail), so
+ * The camera path, shared by the 3D camera (Workbench) and the navigation (LiquidNav), so
  * both always agree on where the camera is.
  *
  * Every section that has a camera stop is marked in the DOM with data-stop="<id>". The
@@ -14,8 +14,8 @@
  * comes from `scrollRef`, which ScrollTrigger keeps current (scroll/setupScroll).
  */
 
-import { smoothScrollTo } from "@/utils/lenis";
-import { scrollRef, useScene, type StopId } from "@/state/sceneStore";
+import { jumpScrollTo } from "@/utils/lenis";
+import { cameraJump, scrollRef, useScene, type StopId } from "@/state/sceneStore";
 
 export type { StopId };
 
@@ -50,7 +50,7 @@ const smooth = (x: number) => x * x * x * (x * (x * 6 - 15) + 10); // smootherst
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /** Scroll distance over which the camera travels into stop k (from stop k - 1). */
-function travelInto(anchors: number[], k: number, vh: number) {
+export function travelInto(anchors: number[], k: number, vh: number) {
   return Math.min(vh, (anchors[k] - anchors[k - 1]) * 0.9);
 }
 
@@ -95,11 +95,15 @@ export function stopIndex(id: StopId) {
   return useScene.getState().stops.indexOf(id);
 }
 
-/** Scroll so the camera arrives at a stop. */
+/**
+ * Go straight to a stop. The scroll position jumps there at once, so the camera never passes the
+ * stops in between: it flies from where it is to the new stop's pose (see Rig in Scene).
+ */
 export function scrollToStop(id: StopId) {
   ensureMeasured();
   const { stops, anchors } = useScene.getState();
   const i = stops.indexOf(id);
   if (i < 0) return;
-  smoothScrollTo(anchors[i]);
+  Object.assign(cameraJump, { pending: true, active: false, y: anchors[i], at: performance.now() });
+  jumpScrollTo(anchors[i]);
 }

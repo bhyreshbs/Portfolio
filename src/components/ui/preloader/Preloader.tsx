@@ -26,6 +26,8 @@ export default function Preloader() {
   const repeatVisit = useSyncExternalStore(noSubscribe, isRepeatVisit, serverValue);
   const ready = useScene((s) => s.ready);
   const progress = useScene((s) => s.progress);
+  // the desk won't arrive (no WebGL, or it failed): nothing left to wait for
+  const failed = useScene((s) => s.sceneError !== null);
   const [minShown, setMinShown] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [done, setDone] = useState(false);
@@ -45,7 +47,7 @@ export default function Preloader() {
     };
   }, [repeatVisit]);
 
-  const exit = !repeatVisit && ((ready && minShown) || timedOut);
+  const exit = !repeatVisit && (((ready || failed) && minShown) || timedOut);
 
   useGSAP(
     () => {
@@ -77,9 +79,9 @@ export default function Preloader() {
       className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-canvas text-white"
     >
       <div className="w-full max-w-md px-8 flex flex-col gap-6">
-        <div className="flex justify-between items-end font-mono text-xs text-white/50 tracking-widest">
-          <span>INITIALIZING SEQUENCE...</span>
-          <span>v2.0.26</span>
+        <div className="flex items-end justify-between font-mono text-xs text-white/50">
+          <span>Loading the desk</span>
+          <span className="tabular-nums">{Math.round(progress)}%</span>
         </div>
 
         <div className="h-[2px] w-full bg-white/10 relative overflow-hidden">
@@ -87,13 +89,10 @@ export default function Preloader() {
             ref={barRef}
             // real asset progress (a sliver until the 3D chunk starts loading); GSAP fills it on exit
             style={{ width: `${Math.max(progress, 4)}%` }}
-            className="absolute top-0 left-0 h-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)] transition-[width] duration-300 ease-out"
+            className="absolute top-0 left-0 h-full bg-white transition-[width] duration-300 ease-out"
           ></div>
         </div>
       </div>
-
-      {/* Background Grid for Preloader */}
-      <div className="absolute inset-0 pointer-events-none opacity-5 bg-[linear-gradient(to_right,rgb(var(--fg))_1px,transparent_1px),linear-gradient(to_bottom,rgb(var(--fg))_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_60%_at_50%_50%,#000_70%,transparent_100%)]"></div>
     </div>
   );
 }

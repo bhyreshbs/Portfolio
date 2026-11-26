@@ -1,14 +1,31 @@
-import { lazy, Suspense, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { usePerfTier } from "@/utils/lowEnd";
 import { useScene } from "@/state/sceneStore";
 import { isRepeatVisit } from "@/utils/visited";
 import { cn } from "@/utils/cn";
+import { ErrorBoundary, isNetworkError } from "@/components/ui/StatusPages";
 
 // WebGL only exists in the browser: the scene (and three.js with it) loads in its own chunk,
 // and only after mount, so the prerendered HTML never includes it
 const WorkbenchScene = lazy(() => import("./Scene"));
 
 const noSubscribe = () => () => {};
+
+let webgl: boolean | undefined;
+/** Whether this browser can make a WebGL context at all (checked once). */
+function hasWebGL() {
+  if (webgl === undefined) {
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+      webgl = !!gl;
+      (gl as WebGLRenderingContext | null)?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      webgl = false;
+    }
+  }
+  return webgl;
+}
 
 /**
  * The 3D desk, fixed behind the whole page. The camera travels between stops as you scroll
@@ -22,17 +39,32 @@ export default function Workbench() {
   const ready = useScene((s) => s.ready);
   // Read once per load: the preloader sets this flag as it exits
   const [visited] = useState(isRepeatVisit);
+  const sceneError = useScene((s) => s.sceneError);
+  // phones and upright tablets get the "coming soon" page instead (SmallScreenGate): no desk to load
+  const smallScreen = mounted && window.matchMedia("(max-width: 767.98px), (max-aspect-ratio: 85/100)").matches;
+  const canDraw = mounted && !smallScreen && hasWebGL();
+
+  useEffect(() => {
+    if (mounted && !smallScreen && !hasWebGL()) useScene.getState().set({ sceneError: "webgl" });
+  }, [mounted, smallScreen]);
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 bg-canvas">
       {/* The scene fades in once it is ready (every shader compiled), instead of popping in */}
       <div className={cn("absolute inset-0 transition-opacity duration-500", ready ? "opacity-100" : "opacity-0")}>
-        {mounted && (
-          <Suspense fallback={null}>
-            {/* intro delay: seconds after the reveal (it used to be 2.1 s after load, 0.3 s after the
-                old fixed 1.8 s preloader ended) */}
-            <WorkbenchScene tier={tier} light={theme === "light"} introDelay={visited ? 0 : 0.3} />
-          </Suspense>
+        {canDraw && !sceneError && (
+          // A chunk or model that fails to download, or a scene that throws, ends here instead of
+          // taking the page down: a network failure gets the network error page, anything else a notice
+          <ErrorBoundary
+            fallback={() => null}
+            onError={(error) => useScene.getState().set({ sceneError: isNetworkError(error) ? "network" : "scene" })}
+          >
+            <Suspense fallback={null}>
+              {/* intro delay: seconds after the reveal (it used to be 2.1 s after load, 0.3 s after the
+                  old fixed 1.8 s preloader ended) */}
+              <WorkbenchScene tier={tier} light={theme === "light"} introDelay={visited ? 0 : 0.3} />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
       {/* Keeps panel text readable over the scene: left on wide screens, top on phones */}

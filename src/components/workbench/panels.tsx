@@ -25,7 +25,7 @@ import { FaLinkedin } from "react-icons/fa";
 import { VscTerminalPowershell } from "react-icons/vsc";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Download, Mail, PenLine, RotateCw, Send, SquareTerminal } from "lucide-react";
+import { Download, Mail, PenLine, RotateCw, SquareTerminal } from "lucide-react";
 import { holdProgress } from "@/utils/scenePath";
 import { SKILL_FLAGS, skillCommand, skillOutput } from "@/utils/skillsTerminal";
 import { useScene } from "@/state/sceneStore";
@@ -77,7 +77,7 @@ export function AboutPanel() {
       <SpecRow term="On GitHub">
         {ABOUT.github.map((g, i) => (
           <span key={g.label}>
-            {i > 0 && <span className="text-ink-3"> · </span>}
+            {i > 0 && <span className="text-ink-3">, </span>}
             <span className="tabular-nums">{g.value}</span> <span className="text-ink-2">{g.label}</span>
           </span>
         ))}
@@ -207,30 +207,34 @@ function TextLink({ href, children }: { href: string; children: React.ReactNode 
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="group inline-flex items-center gap-1 rounded-[4px] text-sm text-ink-2 transition-colors duration-200 hover:text-ink"
+      className="rounded-[4px] text-sm text-ink-2 underline decoration-ink/20 underline-offset-4 transition-colors duration-200 hover:text-ink hover:decoration-ink/60"
     >
       {children}
-      <ArrowUpRight aria-hidden size={14} strokeWidth={1.75} className="text-ink-3 transition-colors duration-200 group-hover:text-ink" />
     </a>
   );
 }
 
 export function WorkPanel() {
-  const projects = PROJECTS.filter((p) => !p.draft);
+  const projects = PROJECTS;
   return (
     <>
       <ol className="divide-y divide-ink/10 border-y border-ink/10">
         {projects.map((p) => (
           <li key={p.name} className="py-4">
             <div className="flex items-baseline justify-between gap-4">
-              <h3 className="text-[17px] font-medium text-ink">{p.name}</h3>
-              <span className="shrink-0 font-mono text-xs text-ink-3">{p.badge}</span>
+              <h3 className={cn("text-[17px] font-medium", p.draft ? "text-ink-2" : "text-ink")}>{p.name}</h3>
+              {/* unfinished projects are listed, marked, without links to a write-up that isn't there */}
+              <span className="shrink-0 font-mono text-xs text-ink-3">
+                {p.draft ? "Coming soon" : p.badge}
+              </span>
             </div>
             <p className="mt-1 text-sm leading-relaxed text-ink-2">{p.summary}</p>
-            <div className="mt-2 flex gap-4">
-              <TextLink href={p.repo}>Code</TextLink>
-              {p.live && <TextLink href={p.live}>Live demo</TextLink>}
-            </div>
+            {!p.draft && (
+              <div className="mt-2 flex gap-4">
+                <TextLink href={p.repo}>Code</TextLink>
+                {p.live && <TextLink href={p.live}>Live demo</TextLink>}
+              </div>
+            )}
           </li>
         ))}
       </ol>
@@ -247,11 +251,11 @@ type SendState = "idle" | "sending" | "sent" | "too-soon" | "failed" | "unconfig
 
 const SEND_NOTE: Record<SendState, string> = {
   idle: "",
-  sending: "Sending…",
+  sending: "Sending",
   sent: "Sent. Thank you.",
   "too-soon": "You just sent one. Give it a moment before the next.",
   failed: "That didn't go through. Try again in a moment.",
-  unconfigured: "Sending is switched off right now.",
+  unconfigured: "Sending is coming soon. Your note still shows on the tablet.",
 };
 
 /**
@@ -312,7 +316,7 @@ export function FeedbackPanel() {
         maxLength={FEEDBACK_MAX}
         rows={6}
         placeholder="Write here and watch the tablet"
-        className="block w-full resize-none rounded-[12px] border border-ink/10 bg-raised px-4 py-3 text-[15px] leading-relaxed text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none"
+        className="block w-full resize-none rounded-[12px] border border-ink/10 bg-raised px-4 py-3 text-[15px] leading-relaxed text-ink placeholder:text-ink-3 focus:border-ink/40 focus:outline-none"
       />
       {/* honeypot: people never see or fill this */}
       <input ref={trap} type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
@@ -323,9 +327,8 @@ export function FeedbackPanel() {
         <button
           type="submit"
           disabled={!canSend}
-          className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-accent px-4 text-[14px] font-medium text-[#1a1208] transition-opacity duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-ink px-4 text-[14px] font-medium text-canvas transition-opacity duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Send aria-hidden size={15} strokeWidth={2} />
           Send
         </button>
       </div>
@@ -395,7 +398,6 @@ export function ContactPanel() {
               </span>
               <span className="w-20 text-[15px] text-ink">{c.name}</span>
               <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-2">{c.value}</span>
-              <ArrowUpRight aria-hidden size={16} strokeWidth={1.75} className="text-ink-3 transition-colors duration-200 group-hover:text-ink" />
             </a>
           </li>
         ))}

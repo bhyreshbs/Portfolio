@@ -6,8 +6,9 @@ import { useProgress } from "@react-three/drei";
 import { easing } from "maath";
 import type { PerfTier } from "@/utils/lowEnd";
 import { pathProgress, stopIds, type StopId } from "@/utils/scenePath";
-import { markSceneDirty, renderStats, sceneVersion, scrollRef, useScene } from "@/state/sceneStore";
+import { cameraJump, markSceneDirty, renderStats, sceneVersion, scrollRef, useScene } from "@/state/sceneStore";
 import { BakedDesk, LaptopScreen, MonitorScreen, Polaroid, TabletWithPen } from "./objects";
+import { CARD, LAPTOP_SCREEN, MONITOR_SCREEN, TABLET_SCREEN } from "./layout";
 
 /*
  * React Three Fiber 9.8 (its latest stable) still builds `state.clock` from THREE.Clock, which
@@ -68,14 +69,116 @@ const POSES: Record<StopId, { wide: Pose; tall: Pose; parallax: number }> = {
     parallax: 0.8,
   },
 };
+/*
+ * Framing against the text column. Each stop has a subject (the object the section is about) as
+ * a handful of points in the scene. On side-by-side layouts the poses above put the subject right
+ * of the section's panel at 1440 x 900; on narrower or squarer screens the panel takes more of the
+ * width and would cover it. Each frame the subject is projected for the stop's pose: if it would
+ * reach under the panel, the picture is shifted right (a lens shift, so the angle stays the same)
+ * and, only if that isn't enough, zoomed out until it fits between the panel and the right edge.
+ * Screens with room to spare get no change.
+ */
+const vec = (v: readonly number[]) => new THREE.Vector3(v[0], v[1], v[2]);
+/** Corners of a flat rectangle (a screen), grown by `grow` for its bezel. */
+function rect(center: readonly number[], right: THREE.Vector3, up: THREE.Vector3, w: number, h: number, grow = 1) {
+  const c = vec(center);
+  const r = right.clone().multiplyScalar((w * grow) / 2);
+  const u = up.clone().multiplyScalar((h * grow) / 2);
+  return [c.clone().add(r).add(u), c.clone().add(r).sub(u), c.clone().sub(r).add(u), c.clone().sub(r).sub(u)];
+}
+/** The eight corners of an axis-aligned box. */
+function box(min: V3, max: V3) {
+  const out: THREE.Vector3[] = [];
+  for (const x of [min[0], max[0]]) for (const y of [min[1], max[1]]) for (const z of [min[2], max[2]]) out.push(new THREE.Vector3(x, y, z));
+  return out;
+}
+const SUBJECTS: Record<StopId, THREE.Vector3[]> = (() => {
+  const Y = new THREE.Vector3(0, 1, 0);
+  const lapN = vec(LAPTOP_SCREEN.normal);
+  const lapR = new THREE.Vector3().crossVectors(Y, lapN).normalize();
+  const lapU = new THREE.Vector3().crossVectors(lapN, lapR).normalize();
+  // the laptop's keyboard deck reaches ~22 cm in front of the screen's bottom edge, on the desk
+  const deckDir = new THREE.Vector3(lapN.x, 0, lapN.z).normalize().multiplyScalar(0.22);
+  const lapScreen = rect(LAPTOP_SCREEN.center, lapR, lapU, LAPTOP_SCREEN.width, LAPTOP_SCREEN.height, 1.08);
+  const deck = lapScreen.filter((_, i) => i === 1 || i === 3).map((p) => p.clone().add(deckDir).setY(0.01));
+  const monN = vec(MONITOR_SCREEN.normal);
+  const monR = new THREE.Vector3().crossVectors(Y, monN).normalize();
+  const tabR = vec(TABLET_SCREEN.right);
+  const tabU = vec(TABLET_SCREEN.up);
+  // everything on the desk, headphones to controller, up to the top of the monitor
+  const desk = box([-0.04, 0, -0.28], [1.5, 0.5, 0.24]);
+  return {
+    desk,
+    contact: desk,
+    // the polaroid with room for it lifting off the stand toward the camera
+    about: box([CARD.center[0] - 0.06, 0.005, CARD.center[2] - 0.03], [CARD.center[0] + 0.06, 0.13, CARD.center[2] + 0.08]),
+    skills: [...lapScreen, ...deck],
+    work: rect(MONITOR_SCREEN.center, monR, Y, MONITOR_SCREEN.width, MONITOR_SCREEN.height, 1.05),
+    feedback: rect(TABLET_SCREEN.center, tabR, tabU, TABLET_SCREEN.width, TABLET_SCREEN.height, 1.14),
+  };
+})();
+// Clear space kept between the panel and the subject, and before the right edge (share of the width)
+const FIT_GAP_LEFT = 0.03;
+const FIT_GAP_RIGHT = 0.015;
+
+type Fit = { k: number; b: number };
+const fitTmp = { pos: new THREE.Vector3(), fwd: new THREE.Vector3(), right: new THREE.Vector3(), v: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
+/**
+ * How to frame a stop's subject clear of its panel: `k` scales the picture (1 = as posed, below 1
+ * zooms out) and `b` shifts it right, in normalised screen units (2 = the full width).
+ * `edge` is the panel's right edge as a share of the width.
+ */
+function fitFor(stop: StopId, pose: Pose, aspect: number, edge: number | undefined, out: Fit): Fit {
+  out.k = 1;
+  out.b = 0;
+  if (edge === undefined) return out;
+  const t = fitTmp;
+  t.pos.fromArray(pose.pos);
+  t.fwd.fromArray(pose.look).sub(t.pos).normalize();
+  t.right.crossVectors(t.fwd, t.up).normalize();
+  const tanH = Math.tan((pose.fov * Math.PI) / 360) * aspect;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const p of SUBJECTS[stop]) {
+    t.v.copy(p).sub(t.pos);
+    const z = t.v.dot(t.fwd);
+    if (z <= 0.01) continue;
+    const u = t.v.dot(t.right) / (z * tanH);
+    lo = Math.min(lo, u);
+    hi = Math.max(hi, u);
+  }
+  const uL = 2 * (edge + FIT_GAP_LEFT) - 1;
+  const uR = 1 - 2 * FIT_GAP_RIGHT;
+  if (!(lo < uL)) return out;
+  // shift right as far as the right edge allows, then zoom out about the right edge for the rest
+  const shift = Math.max(0, Math.min(uL - lo, uR - hi));
+  const k = lo + shift >= uL ? 1 : (uR - uL) / (uR - lo - shift);
+  out.k = k;
+  out.b = uR * (1 - k) + k * shift;
+  return out;
+}
+
 // Where the intro move starts, before settling on the desk pose
 const INTRO_FROM: Record<"wide" | "tall", V3> = { wide: [-0.2, 1.6, 3.5], tall: [0.92, 2.3, 3.2] };
-// Travel between stops rises a little in the middle instead of sliding along the desk
+// Travel between stops rises a little in the middle instead of sliding along the desk: up to 10 cm,
+// and less on short moves (a share of the distance), so a close-up to close-up move (About to
+// Skills, ~20 cm) doesn't climb above its target and come back down, which read as two moves
 const ARC_LIFT = 0.1;
+const ARC_LIFT_PER_M = 0.06;
 // How long the camera takes to catch up with where the scroll says it should be (seconds).
 // Kept short: Lenis already smooths the scroll itself, and two long easings in a row made the
 // desk trail the wheel by over a second.
 const SMOOTH_TIME = 0.3;
+// A navigation jump flies straight to the new stop on a timed path (not the spring above, whose
+// step is capped per frame, so a heavy frame slowed it and it lurched to catch up). Longer moves
+// take longer, within these bounds (ms), and rise a little in the middle of the flight.
+const JUMP_MIN_MS = 900;
+const JUMP_MAX_MS = 1500;
+const JUMP_MS_PER_M = 260;
+const JUMP_LIFT = 0.06;
+const JUMP_MAX_LIFT = 0.14;
+// A jump whose scroll position hasn't landed within this long is dropped (ms)
+const JUMP_PICKUP_MS = 600;
 
 // Dev-only switches from the URL, for checking placement and comparing quality. Never in production.
 const DEV_PARAMS = import.meta.env.PROD || typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
@@ -89,6 +192,9 @@ const DEBUG_POSE: number[] | null = (() => {
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
+const easeInOutCubic = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+// maath keeps a damped vector's velocity on the vector itself; clearing it restarts from rest
+const clearDamp = (v: THREE.Vector3) => delete (v as THREE.Vector3 & { __damp?: unknown }).__damp;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
@@ -98,6 +204,40 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
   const started = useRef<number | null>(null);
   // scratch vectors, reused every frame
   const scratch = useRef({ pos: new THREE.Vector3(), aim: new THREE.Vector3(), b: new THREE.Vector3() });
+  // the running navigation flight: where it started, when and for how long
+  // the pose's own field of view last frame, before the framing zoom (the flight starts from it)
+  const cameraFovBase = useRef(30);
+  const flight = useRef({ start: 0, ms: 0, lift: 0, fov: 30, k: 1, b: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() });
+  // framing against the panels: each stop's panel right edge (share of the width), and the
+  // zoom and shift in use now
+  const edges = useRef<Partial<Record<StopId, number>>>({});
+  const framing = useRef({ k: 1, b: 0, a: { k: 1, b: 0 } as Fit, c: { k: 1, b: 0 } as Fit });
+
+  useEffect(() => {
+    // Side-by-side layouts only (md and up): there the panel sits beside the object
+    const measure = () => {
+      const out: Partial<Record<StopId, number>> = {};
+      if (window.innerWidth >= 768) {
+        document.querySelectorAll<HTMLElement>("[data-stop]").forEach((section) => {
+          const panel = section.querySelector<HTMLElement>("[data-panel]");
+          if (!panel) return;
+          // the furthest any of its text reaches (the hero name doesn't wrap, so it can overhang)
+          let right = panel.getBoundingClientRect().right;
+          panel.querySelectorAll("h1, h2, p, dl, ol, ul, form").forEach((el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width > 0) right = Math.max(right, r.right);
+          });
+          out[section.dataset.stop as StopId] = right / window.innerWidth;
+        });
+      }
+      edges.current = out;
+      invalidate();
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    void document.fonts?.ready.then(measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [invalidate]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -133,14 +273,19 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
     const p = ids.length ? pathProgress() : 0;
     const i = Math.min(Math.floor(p), Math.max(0, ids.length - 1));
     const f = p - i;
-    const A = POSES[ids[i] ?? "desk"];
-    const B = POSES[ids[Math.min(i + 1, ids.length - 1)] ?? "desk"];
+    const idA: StopId = ids[i] ?? "desk";
+    const idB: StopId = ids[Math.min(i + 1, ids.length - 1)] ?? "desk";
+    const A = POSES[idA];
+    const B = POSES[idB];
     const a = A[shape];
     const b = B[shape];
 
     // fromArray, not set(...spread): nothing is allocated per frame (fix.md 2.5)
     tmp.pos.fromArray(a.pos).lerp(tmp.b.fromArray(b.pos), f);
-    tmp.pos.y += Math.sin(Math.PI * f) * ARC_LIFT;
+    if (f > 0) {
+      const dist = Math.hypot(b.pos[0] - a.pos[0], b.pos[1] - a.pos[1], b.pos[2] - a.pos[2]);
+      tmp.pos.y += Math.sin(Math.PI * f) * Math.min(ARC_LIFT, dist * ARC_LIFT_PER_M);
+    }
     tmp.aim.fromArray(a.look).lerp(tmp.b.fromArray(b.look), f);
 
     // Intro: the camera settles onto the desk from higher and further back. It starts once the
@@ -155,10 +300,18 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
     tmp.pos.lerp(tmp.b.fromArray(INTRO_FROM[shape]), (1 - intro) * clamp01(1 - p));
 
     const cam = camera as THREE.PerspectiveCamera;
-    const fov = lerp(a.fov, b.fov, f);
-    if (Math.abs(cam.fov - fov) > 0.01) {
-      cam.fov = fov;
-      cam.updateProjectionMatrix();
+    let fov = lerp(a.fov, b.fov, f);
+
+    // Keep the subject clear of the text column (see fitFor)
+    const fr = framing.current;
+    let fitK = 1;
+    let fitB = 0;
+    if (shape === "wide") {
+      const aspect = size.width / size.height;
+      fitFor(idA, a, aspect, edges.current[idA], fr.a);
+      fitFor(idB, b, aspect, edges.current[idB], fr.c);
+      fitK = lerp(fr.a.k, fr.c.k, f);
+      fitB = lerp(fr.a.b, fr.c.b, f);
     }
 
     if (!still) {
@@ -169,6 +322,62 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
     }
 
     if (look.current.lengthSq() === 0) look.current.copy(tmp.aim);
+
+    // Navigation jump: start the flight once the scroll position has landed on the stop
+    const now = performance.now();
+    const fl = flight.current;
+    if (cameraJump.pending) {
+      if (Math.abs(scrollRef.y - cameraJump.y) < 4) {
+        cameraJump.pending = false;
+        cameraJump.active = !still;
+        const d = camera.position.distanceTo(tmp.pos);
+        fl.start = now;
+        fl.ms = Math.min(JUMP_MAX_MS, Math.max(JUMP_MIN_MS, JUMP_MIN_MS + d * JUMP_MS_PER_M));
+        fl.lift = Math.min(JUMP_MAX_LIFT, d * JUMP_LIFT);
+        fl.fov = cameraFovBase.current;
+        fl.k = fr.k;
+        fl.b = fr.b;
+        fl.pos.copy(camera.position);
+        fl.look.copy(look.current);
+      } else if (now - cameraJump.at > JUMP_PICKUP_MS) cameraJump.pending = false;
+    }
+    if (cameraJump.active) {
+      // a scroll of the visitor's own ends the flight; the spring takes over from where it is
+      const k = Math.abs(scrollRef.y - cameraJump.y) > 4 ? 1 : clamp01((now - fl.start) / fl.ms);
+      if (k < 1) {
+        const e = easeInOutCubic(k);
+        camera.position.lerpVectors(fl.pos, tmp.pos, e);
+        camera.position.y += Math.sin(Math.PI * e) * fl.lift;
+        look.current.lerpVectors(fl.look, tmp.aim, e);
+        fov = lerp(fl.fov, fov, e);
+        fitK = lerp(fl.k, fitK, e);
+        fitB = lerp(fl.b, fitB, e);
+      } else {
+        // land exactly on the pose (the last frame of the flight may have been short of it)
+        cameraJump.active = false;
+        camera.position.copy(tmp.pos);
+        look.current.copy(tmp.aim);
+        clearDamp(camera.position);
+        clearDamp(look.current);
+      }
+    }
+    // the pose's field of view, widened by the framing zoom, and the framing shift as a film offset
+    cameraFovBase.current = fov;
+    fr.k = fitK;
+    fr.b = fitB;
+    const applied = (Math.atan(Math.tan((fov * Math.PI) / 360) / fitK) * 360) / Math.PI;
+    const offset = -fitB * (size.width / size.height) * Math.tan((applied * Math.PI) / 360) * cam.getFilmWidth();
+    if (Math.abs(cam.fov - applied) > 0.01 || Math.abs(cam.filmOffset - offset) > 0.001) {
+      cam.fov = applied;
+      cam.filmOffset = offset;
+      cam.updateProjectionMatrix();
+    }
+    if (cameraJump.active) {
+      camera.lookAt(look.current);
+      state.invalidate();
+      return;
+    }
+
     if (still) {
       camera.position.copy(tmp.pos);
       look.current.copy(tmp.aim);

@@ -3,10 +3,10 @@ import "@/styles/globals.css";
 import SmoothScrollProvider from "@/components/providers/SmoothScrollProvider";
 import Workbench from "@/components/workbench/Workbench";
 import LiquidNav from "@/components/ui/LiquidNav";
-import SceneRail from "@/components/ui/SceneRail";
 import CinematicHero from "@/components/hero/CinematicHero";
 import Preloader from "@/components/ui/preloader/Preloader";
-import ChatWidget from "@/components/chat/ChatWidget";
+import Notices from "@/components/ui/Notices";
+import { SceneNetworkError, SmallScreenGate } from "@/components/ui/StatusPages";
 import SceneStop from "@/components/workbench/SceneStop";
 import { AboutPanel, ContactPanel, FeedbackPanel, FlipHint, SkillsHint, SkillsPanel, WorkPanel } from "@/components/workbench/panels";
 import { ABOUT } from "@/lib/content";
@@ -20,7 +20,9 @@ export default function App() {
         <Preloader />
         <Workbench />
         <LiquidNav />
-        <SceneRail />
+        <Notices />
+        <SceneNetworkError />
+        <SmallScreenGate />
 
         {/* The camera path: one stop per section, each framing its object on the desk */}
         <CinematicHero />
@@ -54,6 +56,7 @@ export default function App() {
           title="Work"
           lede="Fraud detection graphs, an offline assistant for health workers, plain-English cloud provisioning and more."
           wide
+          tail
         >
           <WorkPanel />
         </SceneStop>
@@ -68,15 +71,14 @@ export default function App() {
         </SceneStop>
         <SceneStop
           stop="contact"
+          tuck
           id="contact"
           label="The desk at night"
           title="Contact"
-          lede="Email is quickest. LinkedIn, GitHub and X work too, and the résumé is one click away."
+          lede="Email is quickest. LinkedIn, GitHub and X work too, and the resume is one click away."
         >
           <ContactPanel />
         </SceneStop>
-
-        <ChatWidget />
       </main>
     </SmoothScrollProvider>
   );

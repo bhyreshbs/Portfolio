@@ -28,38 +28,34 @@ function canvasTexture(w: number, h: number, draw: Draw) {
   return t;
 }
 
-/** Monitor wallpaper: a desert at sunset, layered ridges fading into haze. */
+/** Monitor wallpaper: desert ridges at blue hour, after the sun has gone, fading into cool haze. */
 export function wallpaperTexture() {
   return canvasTexture(1600, 900, (g, w, h) => {
     const r = rng(3);
     const sky = g.createLinearGradient(0, 0, 0, h * 0.72);
-    sky.addColorStop(0, "#1b2944");
-    sky.addColorStop(0.45, "#5f7699");
-    sky.addColorStop(0.8, "#e9ad78");
-    sky.addColorStop(1, "#ffd9a4");
+    sky.addColorStop(0, "#141d33");
+    sky.addColorStop(0.45, "#3f5478");
+    sky.addColorStop(0.8, "#8ea3c4");
+    sky.addColorStop(1, "#c9d4e6");
     g.fillStyle = sky;
     g.fillRect(0, 0, w, h);
 
-    // sun and its haze
+    // the last light low over the ridges, cool, with no sun disc
     const sx = w * 0.64;
-    const sy = h * 0.66;
-    const haze = g.createRadialGradient(sx, sy, 10, sx, sy, 420);
-    haze.addColorStop(0, "rgba(255,240,210,0.95)");
-    haze.addColorStop(0.15, "rgba(255,214,160,0.55)");
-    haze.addColorStop(1, "rgba(255,190,130,0)");
+    const sy = h * 0.68;
+    const haze = g.createRadialGradient(sx, sy, 10, sx, sy, 460);
+    haze.addColorStop(0, "rgba(226,234,246,0.7)");
+    haze.addColorStop(0.2, "rgba(200,214,236,0.35)");
+    haze.addColorStop(1, "rgba(180,196,224,0)");
     g.fillStyle = haze;
     g.fillRect(0, 0, w, h);
-    g.fillStyle = "#fff6e6";
-    g.beginPath();
-    g.arc(sx, sy, 34, 0, Math.PI * 2);
-    g.fill();
 
     // ridges, far to near
     const ridges: [string, number, number, number][] = [
       ["rgba(126,128,150,0.85)", 0.62, 40, 0.004],
       ["rgba(92,90,108,0.92)", 0.68, 55, 0.006],
-      ["#4a4148", 0.75, 45, 0.009],
-      ["#2e2524", 0.84, 30, 0.012],
+      ["#3f4352", 0.75, 45, 0.009],
+      ["#25262e", 0.84, 30, 0.012],
     ];
     for (const [color, base, amp, freq] of ridges) {
       const phase = r() * 10;
@@ -89,7 +85,7 @@ const TERM = {
   dim: "#8b919c",
   text: "#e6e8ec",
   prompt: "#7ee0a1",
-  amber: "#e8b46a",
+  note: "#9fb4d6",
 };
 
 /**
@@ -129,7 +125,7 @@ export function terminalScreen() {
       ["#c9ccd3", "  epoch 18/20   loss 0.0412   auc 0.962"],
       ["#c9ccd3", "  epoch 19/20   loss 0.0398   auc 0.964"],
       ["#c9ccd3", "  epoch 20/20   loss 0.0391   auc 0.965"],
-      [TERM.amber, "  saved checkpoint  models/graph-risk-v3.pt"],
+      [TERM.note, "  saved checkpoint  models/graph-risk-v3.pt"],
       ["#c9ccd3", ""],
       [TERM.prompt, "$ git commit -m \"workbench: desk setup\""],
       ["#c9ccd3", "  [main 4f2c1e9] workbench: desk setup"],
