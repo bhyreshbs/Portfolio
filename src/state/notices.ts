@@ -41,15 +41,3 @@ export function dismiss(id: string) {
   timers.delete(id);
   useNotices.setState((s) => ({ notices: s.notices.filter((x) => x.id !== id) }));
 }
-
-/** Shows a notice once per browser session (it isn't repeated on every page load). */
-export function notifyOnce(n: Notice) {
-  const key = `notice:${n.id}`;
-  try {
-    if (sessionStorage.getItem(key)) return;
-    sessionStorage.setItem(key, "1");
-  } catch {
-    // storage blocked: show it; it may come back on the next load
-  }
-  notify(n);
-}

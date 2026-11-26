@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
-import { dismiss, notify, notifyOnce, useNotices, type NoticeTone } from "@/state/notices";
+import { dismiss, notify, useNotices, type NoticeTone } from "@/state/notices";
 import { useScene } from "@/state/sceneStore";
 import { cn } from "@/utils/cn";
 
@@ -17,8 +17,8 @@ const DOT: Record<NoticeTone, string> = {
 
 /**
  * Toasts in the bottom-right corner, always dark like the navbar (`theme-dark`), and the site's
- * standing notices: the site being under development, the connection dropping and coming back,
- * and a browser without WebGL. (Unfinished features don't run at all: see SmallScreenGate and
+ * standing notices: the connection dropping and coming back, and a browser without WebGL.
+ * (No "under development" notice on arrival: the site opens clean.) (Unfinished features don't run at all: see SmallScreenGate and
  * setTheme.)
  */
 export default function Notices() {
@@ -82,24 +82,7 @@ export default function Notices() {
 
 /** The notices the site raises by itself. */
 function useSiteNotices() {
-  const revealed = useScene((s) => s.revealed);
   const sceneError = useScene((s) => s.sceneError);
-
-  // The site as a whole: once, a moment after the page is revealed
-  useEffect(() => {
-    if (!revealed) return;
-    const t = setTimeout(
-      () =>
-        notifyOnce({
-          id: "under-development",
-          tone: "dev",
-          label: "Under development",
-          text: "This site is still being built. Some parts are unfinished and will keep changing.",
-        }),
-      1800,
-    );
-    return () => clearTimeout(t);
-  }, [revealed]);
 
   // The connection: a standing notice while offline, a short one when it's back
   useEffect(() => {
