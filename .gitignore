@@ -58,3 +58,10 @@ yarn-error.log*
 
 # Supabase CLI scratch (the migrations in supabase/migrations are kept)
 /supabase/.temp/
+
+# Python bytecode (Blender asset scripts import each other)
+__pycache__/
+
+# intro: the film reference clip is never committed; the user's own photos only if they say so (git add -f)
+/assets-src/reference/*.mp4
+/assets-src/intro/photos/

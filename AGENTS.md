@@ -31,3 +31,17 @@ the GUI for bakes; `blender.exe -b <blend> --python <script> -- <args>`):
 
 Exported UVs run top to bottom (glTF), canvas textures bottom to top, so canvas textures on the screens are flipped with `flipV`.
 `assets-src/bake/` is git-ignored. The feedback form writes to Supabase (`supabase/migrations`, env vars in `.env.example`).
+
+# Cinematic intro (in progress, not on the site)
+
+A pre-rendered Cycles intro (hooded character, home hallway, wood-grain steel door, the room, the chair) that hands off to the live desk.
+The plan, part order and status are in `intro-plan.html`; `CINEMATIC_INTRO_MICRO_DETAILS.md` is the spec (its "Direction Changes"
+section wins). Work one part at a time and stop for review after each.
+
+- `assets-src/blender/intro/intro.blend` links `workbench.blend` (never modify the workbench for the intro). Rebuild it headless, in
+  order: `scripts/assets/intro-setup.py`, `intro-part01.py` (room shell, hallway, photo frames, lights on `Intro_Lights_Ctrl`: `downlights`, `footlights`, `picture_lights`),
+  `intro-part02.py` (door; `Door_Ctrl` props `open`, `lock_turn`, `handle`, `room_glow`). Each part script clears and rebuilds its own collections.
+- Part 03 (character) is paused: the model will come from Tripo AI (GLB in git-ignored `assets-src/sources/intro/character/`), see `intro-plan.html`.
+- Review with `scripts/assets/intro-preview.py -- scratch/intro-preview/<run> [views]` and `intro-sheet.py`, not final renders.
+- After setting a ctrl prop from Python, call `update_tag()` and `frame_set()` before reading driven objects. Driver expressions max 256 chars.
+- The user's photos (`assets-src/intro/photos/`) and the reference clip in `assets-src/reference/` are never committed without asking.

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinematic Intro Plan</title>
+<style>
+  :root {
+    --bg: #f4f4f2; --card: #ffffff; --ink: #1b1b1a; --mute: #67665f; --line: #dfded8;
+    --accent: #2f5f7a; --c-need: #2f5f7a; --c-you: #7a2f5f; --c-done: #3f6f3f; --code: #ebeae5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121212; --card: #1b1b1b; --ink: #ecebe6; --mute: #9f9d95; --line: #2b2b2a;
+      --accent: #7fb2cf; --c-need: #7fb2cf; --c-you: #cf8fb7; --c-done: #8cbf82; --code: #242424;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 40px 16px 80px; }
+  h1 { font-size: 2rem; margin: 0 0 6px; letter-spacing: -0.02em; }
+  h2 { font-size: 1.25rem; margin: 44px 0 12px; }
+  h3 { font-size: 1.05rem; margin: 22px 0 8px; }
+  p { margin: 8px 0; }
+  .lede { color: var(--mute); max-width: 66ch; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px; font: 0.88em ui-monospace, Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 0.78rem; color: var(--mute); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  td.t { font: 600 0.85rem ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  .pill { font-size: 0.74rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+  .need { color: var(--c-need); } .you { color: var(--c-you); } .done { color: var(--c-done); }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin: 12px 0; }
+  .step header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .num { font: 700 1.05rem ui-monospace, Consolas, monospace; color: var(--accent); }
+  .step h3 { margin: 0; }
+  .step .pill { margin-left: auto; }
+  .step p, .step ul { margin: 8px 0 0; }
+  ul { padding-left: 20px; }
+  li { margin: 3px 0; }
+  .note { border-left: 3px solid var(--accent); padding: 4px 14px; margin: 16px 0; color: var(--mute); }
+  ol.q li { margin: 10px 0; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Cinematic intro plan</h1>
+<p class="lede">The first-visit intro: on a fully black screen your logo appears out of the dark, and turns out to be the print on the back of a black hoodie. The camera pulls back from him, hood up, standing in the dim hallway of his home, outside the door to his room. He walks to the door at its end, unlocks it, enters the room, pulls out his chair and sits at the workbench. The camera then pushes past his shoulder into the live 3D desk. The opening is inspired by the emblem reveal in the reference clip (<code>assets-src/reference/</code>), but uses your logo, original music and sound, and none of the film's footage. The spec is <code>CINEMATIC_INTRO_MICRO_DETAILS.md</code>. This page is the audit, the storyboard and the order of work. Nothing is built yet.</p>
+
+<h2>1. Decisions so far</h2>
+<div class="scroll"><table>
+  <tr><th>Question</th><th>Answer</th><th>When</th></tr>
+  <tr><td>How much story</td><td>The full spec: logo opening, passage, door lock, walk in, chair, sit. About 29 seconds.</td><td>2026-12-02</td></tr>
+  <tr><td>Opening</td><td>Inspired by the emblem reveal in the reference clip, not a copy of it. A fully black screen, then the logo appears out of the dark, with heroic music in a similar mood (not the film's score). After the reveal, wind gushes in slowly under the music, then the footsteps come in the same way. The logo turns out to be the print on his hoodie, like the emblem on the suit, and the camera pulls back from him to the passage and the door.</td><td>2026-12-02</td></tr>
+  <tr><td>Hood</td><td>Up. No face, no hair, ever.</td><td>2026-12-02</td></tr>
+  <tr><td>Logo on the hoodie</td><td>Yes. Your logo already appears in the UI, such as the navbar. The "no logo" rule is for the desk objects.</td><td>2026-12-02</td></tr>
+  <tr><td>Look</td><td>Highly realistic and very cinematic: since 2026-12-05 the passage is a realistic hallway in his home (it was a secret bunker before). Every frame renders in Cycles, with real-camera behaviour and a film grade (see "Camera and look").</td><td>2026-12-02</td></tr>
+  <tr><td>Interactive, like a game</td><td>Not a video you watch: like a realistic game that mixes cutscenes with moments you play. The cinematic parts play by themselves. At the lock, the door and the chair the story waits for you, and your drag (or key) moves the scene frame by frame, so you turn the lock, push the heavy door and pull the chair yourself. Everything stays pre-rendered in Cycles, so the realism doesn't drop.</td><td>2026-12-02</td></tr>
+  <tr><td>Hallway, not bunker</td><td>The passage is a hallway in his home: the room's plaster and colour on the walls and ceiling, the room's floor tiles, a skirting, recessed downlights and low step lights, a light switch and a doormat. No metal services on the ceiling. The door is a wood-grain steel security door (walnut finish, pressed panels, architrave, granite threshold). Realistic, like a developer coming home to his room. Replaces the bunker look below.</td><td>2026-12-05</td></tr>
+  <tr><td>Photos in the passage</td><td>Your own photos hang along the passage walls as framed prints, each lit as he passes. You provide them.</td><td>2026-12-02</td></tr>
+  <tr><td>Room</td><td>The workbench gets a full room. The door is in the front wall, straight across from the workbench, and a dark passage outside leads to it. He enters the scene from that passage.</td><td>2026-12-02</td></tr>
+  <tr><td>How it plays</td><td>A video rendered in Blender plays above the page, then hands off on a matched frame to the live desk. An exception to the "no Blender renders" rule, for the intro's video only.</td><td>2026-12-02</td></tr>
+  <tr><td>Character and motion</td><td>Since 2026-12-06: you make photoreal four-view images of the character with ChatGPT (front, left, back, right, flat studio light, no logo) and turn them into a model with Tripo AI (multiview, Smart Mesh in quads at 25k, plus an HD model if credits allow, exported as GLB). In Blender it is scaled to 1.78 m, given real fleece materials and the real logo as a puff-print decal, then rigged and animated through Mixamo (you download, with your Adobe login). The first try, building the body and clothes in Blender with scripts, was stopped.</td><td>2026-12-06</td></tr>
+  <tr><td>Sound</td><td>In this pass: room music, footsteps, door, chair, all mixed live in the browser.</td><td>2026-12-02</td></tr>
+  <tr><td>Character in the live desk</td><td>No. The last shot pushes past his shoulder, and the live scene stays as it is now.</td><td>2026-11-25</td></tr>
+  <tr><td>Theme</td><td>The video is dark only. The light theme stays in the live desk.</td><td>2026-11-25</td></tr>
+  <tr><td>Models</td><td>Downloaded (CC0 or licensed), logged in <code>LICENSES.md</code>, then improved in Blender to the realism standard.</td><td>2026-11-25</td></tr>
+</table></div>
+
+<h2>2. What exists now</h2>
+<div class="scroll"><table>
+  <tr><th>Thing</th><th>State</th></tr>
+  <tr><td><code>workbench.blend</code></td><td>The desk and everything on it, plus dark and light lights. No character, chair, armature or animation. The room is only the back wall, left wall, floor and skirting: no ceiling, no right or front wall, no door.</td></tr>
+  <tr><td>Live opening view</td><td><code>POSES.desk.wide</code> in <code>Scene.tsx</code>: field of view 28°, camera (1.287, 1.714, 2.925), looking at (0.3, 0.1, 0.1). The site shifts the lens so the desk clears the text column, which depends on the window's shape.</td></tr>
+  <tr><td>Page opening</td><td>The preloader waits for the desk, then the desk, text and navbar fade in together while the camera settles from further back (<code>INTRO_FROM</code>).</td></tr>
+  <tr><td>Tools</td><td>Portable Blender 5.3 (runs in the background, so your Blender stays free). ffmpeg 9.1. RTX 3050 4 GB, Cycles OptiX works. MPFB 2.0.18 and the MakeHuman assets are installed in your normal Blender.</td></tr>
+  <tr><td><code>intro.blend</code> (<code>assets-src/blender/intro/</code>, not committed yet)</td><td>Links the workbench (never edits it). Holds the closed room, the passage and the door from parts 01 and 02. Rebuild in order: <code>intro-setup.py</code>, <code>intro-part01.py</code>, <code>intro-part02.py</code>, each run headless on the file (<code>blender.exe -b intro.blend --python &lt;script&gt;</code>).</td></tr>
+  <tr><td>Review captures</td><td><code>scripts/assets/intro-preview.py</code> (low-sample, named views for each part, into git-ignored <code>scratch/intro-preview/</code>) and <code>scripts/assets/intro-sheet.py</code> (contact sheet).</td></tr>
+  <tr><td>Downloads</td><td>Git-ignored <code>assets-src/sources/intro/</code>: Poly Haven textures and models, MPFB, the office chair, CC0 sound effects. All logged in <code>LICENSES.md</code>.</td></tr>
+</table></div>
+
+<h2>3. Storyboard</h2>
+<p>Shots marked "you play" wait for the visitor (see "Interactions" in section 4), so the 29.5 s is the time without those waits. 24 fps, about 29.5 s (708 frames) plus about 12 s of idle loops (288 frames). Each time is when the shot starts. Cuts are on action, so hands only need to be perfect in the shots where they are in frame. Passage, door, room and workbench all sit on one straight line.</p>
+<div class="scroll"><table>
+  <tr><th>Time</th><th>Shot</th><th>Picture</th><th>Sound</th></tr>
+  <tr><td class="t">0.0</td><td>Enter</td><td>Black screen with a small "Enter" button. The click lets the browser play sound. The desk starts loading behind it.</td><td>Silence</td></tr>
+  <tr><td class="t">0.0</td><td>1 Black</td><td>Fully black, about 1 s.</td><td>A low swell rises out of silence</td></tr>
+  <tr><td class="t">1.0</td><td>2 Logo</td><td>The logo fades up out of the black over about 1 s. It is a raised print on the fleece, and one hard light rakes across it, so only its edges catch light. Nothing else is visible, so it reads as a logo floating in the dark. It holds for about 3 s while the camera drifts slowly closer.</td><td>The heroic theme starts: low strings and brass, building</td></tr>
+  <tr><td class="t">5.0</td><td>3 Logo to hoodie</td><td>The transition: the same light starts to catch the fleece around the logo, then the hood and shoulders, and the logo turns out to be the print on his back. The camera keeps pulling back in one move, no cut.</td><td>A short dip in the music, then wind gushes in slowly under it, a draught through the passage</td></tr>
+  <tr><td class="t">7.0</td><td>4 Zoom out</td><td>The pull-back continues: he is standing still in the dark hallway, hood up. Then the downlights come on one after another, running away from him down the hallway, until the wood-grain door at the end is lit, with a thin warm line under it.</td><td>Wind and music carry on. Each light comes on with a soft click, travelling into the distance.</td></tr>
+  <tr><td class="t">8.5</td><td>5 Passage (follow)</td><td>He starts walking toward the door, and the camera follows behind him, low, with a slight handheld drift. Plaster walls, tiled floor catching the downlight pools, low step lights along the wall. Your framed photos pass on the walls, each catching the light as he goes by, the camera's focus drifting onto one of them for a moment.</td><td>Footsteps fade in the way the wind did, heavy and placed left and right, with the hallway's short echo. Under it, the quiet hum of the house.</td></tr>
+  <tr><td class="t">11.0</td><td>6 Arrival (medium, behind)</td><td>He slows, his weight settles, the right hand starts to reach. Cut as the hand moves.</td><td>Last footstep, sleeve rustle. The music pulls back under the effects.</td></tr>
+  <tr><td class="t">12.5</td><td>7 Lock (close-up) <span class="pill you">you play</span></td><td>Only the hand, the cuff and the lock. Fingers wrap the round rotary lock, the wrist turns it a quarter turn, click. The hand moves to the handle, grips and presses it, the latch pulls back.</td><td>Rotary turn, unlock click, latch. The clicks fire at fixed points of the turn, however fast you drag.</td></tr>
+  <tr><td class="t">15.5</td><td>8 Door opens (wide, from the passage) <span class="pill you">you play</span></td><td>The heavy door swings in on its real hinges, slow at first because of its weight, and its seals release with a soft hiss. Warm room light spills down the passage and over him. Through the doorway, far away, the workbench glows under the screen bar. He is a silhouette in the frame.</td><td>Seal hiss, a deep hinge groan, the door's weight moving. The music opens up from muffled to full.</td></tr>
+  <tr><td class="t">18.0</td><td>9 Enter (follow)</td><td>He walks through the doorway toward the workbench. The light changes from the cool passage to the warm room, and the hoodie and the logo move with his steps. (Open choice: he pushes the door shut behind him, see section 8.)</td><td>Footsteps change to the room's acoustics</td></tr>
+  <tr><td class="t">20.5</td><td>10 Chair pull (over the shoulder) <span class="pill you">you play</span></td><td>He reaches the chair, grips the backrest and pulls it back about 35 cm. The casters roll and the chair eases to a stop. He steps in front of it.</td><td>Caster roll on the floor, small creak</td></tr>
+  <tr><td class="t">24.0</td><td>11 Sit (three-quarter back)</td><td>He turns, bends his knees and sits. The seat gives a little and the chair swivels slightly. He settles, and his hands go to the mouse and keyboard. Monitor light on the hoodie and hands.</td><td>Seat and gas lift compress, fabric, mouse and key touch</td></tr>
+  <tr><td class="t">27.0</td><td>12 Reveal</td><td>The camera passes close by his right shoulder, which fills the frame for a few frames. Inside that wipe the shot becomes the empty desk, and the camera settles on the live opening view. The video then cross-fades (0.6 s) into the live desk, and the text and navbar come in.</td><td>The theme resolves and settles into a quiet loop that carries on into the site</td></tr>
+</table></div>
+<div class="note">Why a wipe at the end: the live desk has no character and no chair, so he can't still be in frame when the video hands over. His shoulder passing across the lens hides the change, and the camera ends exactly where the live view starts.</div>
+
+<h2>4. How each hard part works</h2>
+<h3>Room, door and passage</h3>
+<ul>
+  <li>The intro lives in its own file, <code>assets-src/blender/intro/intro.blend</code>. It links the workbench collections from <code>workbench.blend</code>, which is never changed for the intro.</li>
+  <li>The room is closed around the workbench: a right wall at x 3.0 (the room is 3.7 m wide), a front wall at y -3.5 (3.8 m deep) and a ceiling 2.9 m above the floor. The ceiling has to be that high because the live opening camera sits 2.46 m above the floor. All three are outside the live view.</li>
+  <li>The door is in the front wall, centred on the workbench (x 0.72), so passage, door and desk sit on one straight line.</li>
+  <li>Passage, a hallway in his home (2026-12-05; it was a bunker before): about 1.4 m wide, 2.6 m high and 6 m long, running straight back from the door, turning into a dark side passage at its far end.
+    <ul>
+      <li>Walls and ceiling: the room's own plaster materials, so the colour is exactly the room's. A painted skirting along both walls.</li>
+      <li>Floor: the room's floor tiles, continuous through the door.</li>
+      <li>Lights: recessed deep-baffle LED downlights every 1.5 m (warm white), low wedge step lights on the right wall between them, all driven from <code>Intro_Lights_Ctrl</code> so they can come on one by one.</li>
+      <li>Details: a two-gang light switch by the door and a coir doormat outside it.</li>
+    </ul></li>
+  <li>Your photos: framed prints along both walls at eye height, about 1.2 m apart. Black metal frames, a white mount, matte paper and glass with faint reflections and a little dust. A narrow light above each one, so each photo is lit as he passes. They are mapped at their real aspect ratio, never stretched.</li>
+  <li>Door: a steel security door with a walnut wood-grain finish (2026-12-05; it was matte black before), 60 mm thick, two pressed panels on each face, set in a wood-grain steel frame with rubber seals and a moulded architrave on the hallway side, a polished black granite threshold, real hinges with their axis on the door's pivot. The brushed-metal round rotary lock above a rounded handle stays, with a latch that really moves. Built to the realism standard: rose plates, screws, shadow gap, strike plate, seals, a door closer.</li>
+  <li>The room itself stays as the baked workbench room, so it matches the live site. Its new walls use the same materials as the existing ones. The hallway and the room read as one home.</li>
+</ul>
+<h3>Logo opening</h3>
+<ul>
+  <li>The logo on the hoodie is a raised print (puff print), about 1.5 mm proud of the fleece, with a satin finish that is smoother than the fabric. A raised print is what lets one raking light pick out its edges in the dark.</li>
+  <li>Lighting: one hard light at a low angle, everything else black. Logo, transition and zoom out are one continuous camera move (shots 2 to 4), not cuts.</li>
+  <li>4K texture for the logo and the fleece around it, in this shot only.</li>
+  <li>The logo is never still. In shots 2 to 4 a slow draught from the passage (a weak wind force with noise) moves the fabric under it, so the logo breathes and ripples a little, and its satin highlight slides across it as it bends.</li>
+</ul>
+<h3>Character</h3>
+<ul>
+  <li>Model from Tripo AI (from your ChatGPT four-view images, see "Character and motion" above), about 1.78 m. Black fleece hoodie with the hood up (no face, no hair to animate), the logo printed between the shoulder blades on its own clean UV island. Black joggers, dark trainers.</li>
+  <li>Exported as FBX. You upload it to Mixamo, which auto-rigs it, and download it with each animation (list in section 5). Mixamo's rig has finger bones for the lock and the chair grip.</li>
+  <li>The animations are joined in Blender's NLA editor. Feet are locked with IK while on the floor, so they never slide.</li>
+  <li><strong>The hoodie is a real cloth simulation</strong>, not shape keys, so the logo reacts to every step. The logo is part of the hoodie's own surface (its texture plus a height map), not a separate sticker, so it stretches, creases and swings with the fabric: the shoulder blades pull it as he walks, it folds at the small of the back when he reaches for the lock, and it bunches against the backrest when he sits.</li>
+  <li>The print is stiffer than the fleece, like a real puff print. It gets its own vertex group with more bending stiffness, so it buckles in broad soft folds while the fleece around it creases in fine ones.</li>
+  <li>How it runs: a lower-resolution cloth proxy (about 15k vertices) collides with the body and the chair, with the neckline, cuffs and hem band pinned. The detailed hoodie follows the proxy (Surface Deform). The simulation is baked headless with <code>blender -b</code> in a separate process, shot by shot, so it never freezes your Blender. Frames that clip get a corrective shape key.</li>
+  <li>Hood: also part of the simulation, pinned around the face opening so it stays up. It sways slightly with each step and the draught, and the face opening stays a black shadow.</li>
+</ul>
+<h3>Lock and handle close-up</h3>
+<ul>
+  <li>Hand poses: open, reach, touch, wrap, turned, release, handle grip, handle pressed. They are blended with keyframes.</li>
+  <li>The lock's rotation follows the wrist bone through a constraint, so the hand and lock can't drift apart. The handle and latch work the same way.</li>
+</ul>
+<h3>Chair</h3>
+<ul>
+  <li>A downloaded office chair with a 5-star base, casters, gas lift and mesh back, improved to the realism standard. It is not in the live desk.</li>
+  <li>While he pulls, his hand is locked to the backrest with a Child Of constraint and the chair is keyframed with ease in and out. The casters turn with the distance travelled. The seat sinks a few millimetres when he sits.</li>
+</ul>
+<h3>Interactions (playable parts)</h3>
+<ul>
+  <li>How realistic games do it: the cinematic parts are cutscenes, and at a few moments control passes to the player. Here, the logo opening, the passage walk, the sit and the reveal play by themselves. The lock, the door and the chair are played.</li>
+  <li>When he reaches one, the picture doesn't freeze. It switches to a seamless idle loop: he breathes, the hoodie and the logo move in the draught, haze drifts, the lights hum. A small, quiet prompt appears beside the object (white, no colour, no glow).</li>
+  <li><strong>Lock:</strong> drag in a small arc (or hold Space or Enter) to turn it. It turns exactly as far as you drag, with resistance near the end. Let go early and it springs back. At the end: the click, and the hand moves to the handle by itself.</li>
+  <li><strong>Door:</strong> drag (or hold) to push. It is heavy, so it follows your input with lag and keeps moving a little after you let go, slowed by the closer. The hinge groan follows how fast it moves. Once it's open far enough, the story carries on.</li>
+  <li><strong>Chair:</strong> drag back to pull it. The casters roll as far as you pull, and the caster sound follows your speed. Then he sits by himself.</li>
+  <li>A slight look-around: the frames are rendered a little larger than the screen, so moving the mouse or tilting the tablet shifts the view a few pixels, like a head turning slightly. Off when the visitor prefers reduced motion.</li>
+  <li>Works with mouse, touch (tablets) and keyboard. If nothing happens for 6 s the prompt pulses once. After 15 s the action plays by itself, so nobody gets stuck. Skip and Esc work at any time.</li>
+  <li>How it works: the linear parts are ordinary video. The playable parts (about 1.5 s for the lock, 2.5 s for the door, 2 s for the chair) are encoded so that every frame can be shown instantly in both directions (every frame a keyframe), and drawn on a canvas. Your input moves through a spring and damper before it picks the frame, which gives weight. Sound cues fire when a frame is crossed, in either direction.</li>
+  <li>The limit, honestly: in a video the camera can't move freely, so you act on the object and the camera stays on its path. Free movement would need the passage as a live 3D scene like the desk, which would lose the haze, the cloth, the character and most of the realism, and would be heavy on laptops and tablets.</li>
+</ul>
+<h3>Camera and look</h3>
+<ul>
+  <li>Every frame renders in Cycles (path tracing), so light bounces, reflections, haze and shadows behave as they would in a real photograph. EEVEE is no longer used.</li>
+  <li>Real lenses: 35 mm for wide shots and 50 mm or 85 mm for close-ups (full-frame equivalents), shallow depth of field, and focus pulls between subjects.</li>
+  <li>180° shutter motion blur. A very small handheld drift on the follow shots, from a smooth noise curve, never shaky.</li>
+  <li>Film finish in the compositor: AgX colour, cool shadows with the practical lights left their real colour, a slight vignette, a little chromatic aberration at the edges, soft bloom on the lights, and fine film grain.</li>
+  <li>Letterboxed to 2.39:1 for the story. At the reveal the bars open to the full screen as the video hands over to the live desk.</li>
+</ul>
+<h3>Handoff to the live desk</h3>
+<ul>
+  <li>The last camera is the live opening view: the same position, target, field of view (28° vertical), and lens shift as the site at 1920 x 1080. A script exports it and checks it against <code>Scene.tsx</code> in numbers.</li>
+  <li>The last 2.5 s of shot 12 use only the lights the desk bake used, with the grade eased off, so the colours match the baked desk. The new walls and ceiling are hidden from those Cycles frames, so they don't add light the bake never had.</li>
+  <li>At other window shapes the frames won't line up exactly, and the 0.6 s cross-fade covers that. The live camera skips its own settle move after the video.</li>
+  <li>If the desk isn't loaded when the video ends, the last frame holds until it is.</li>
+</ul>
+<h3>On the page</h3>
+<ul>
+  <li>First visit only (a flag in <code>localStorage</code>). Skip intro button from the first second, and Esc skips too (Space and Enter are for the interactions). "Replay intro" goes in the navbar's stop list. The intro is skipped when the visitor prefers reduced motion. Phones already get the "coming soon" page.</li>
+  <li>Video files in <code>public/media/intro/</code>: 1080p H.264 MP4, 1080p AV1 WebM, 720p MP4 for tablets and slow connections, and a black poster, plus the three playable segments and their idle loops. About 15–25 MB in total, loaded after the Enter click while the opening plays.</li>
+  <li>The music keeps playing into the site, so the navbar gets a sound on/off button next to the theme button (dark, no colour, in line with the UI rules).</li>
+  <li>The Enter, Skip and Replay controls follow the UI rules: no orange, no glow, no arrows.</li>
+</ul>
+<h3>Sound</h3>
+<ul>
+  <li>The opening: the heroic theme starts with the logo. After the reveal, wind gushes in slowly under it, and the footsteps fade in the same way. When the door opens the music goes from muffled (lowpass) to full. Once he sits it settles into a quiet loop that carries on into the site, with the sound button to mute it.</li>
+  <li>The hallway: the quiet hum of the house, a soft click as each downlight comes on, footsteps with a short hallway echo on the tiles. Through the door, the room is warmer and quieter.</li>
+  <li>Every sound is a named timeline marker in Blender (<code>step_L_03</code>, <code>lock_click</code>, <code>hinge_start</code> and so on). A script turns them into a JSON cue sheet in seconds.</li>
+  <li>The browser plays each cue when <code>video.currentTime</code> crosses it, and never by a separate timer, so sound can't drift from the picture. Skipping cancels cues that haven't played and ramps the music to its room level over 0.5 s.</li>
+  <li>Music chain: source, lowpass, distance gain, room reverb (dry and wet), music bus. Separate music, ambience and effects buses. The music dips 2–4 dB under key effects. Footsteps have 5 variations each with a little random pitch and level.</li>
+</ul>
+
+<h2>5. What you need to get</h2>
+<p>I can't log in to these sites for you. I'll give exact steps when we reach each part.</p>
+<div class="scroll"><table>
+  <tr><th>What</th><th>Where</th><th>When</th></tr>
+  <tr><td>Character rig plus animations: walking, slowing to a stop, standing idle, opening a door, pulling something toward you, sitting down, sitting idle, typing. I'll send the exact Mixamo names after checking them.</td><td>mixamo.com (Adobe login). Raw FBX files stay in the git-ignored <code>assets-src/sources/</code>, because Mixamo files must not be shared as files.</td><td>Part 3</td></tr>
+  <tr><td>Your photos: about 6 (3 a side). Original files, not screenshots, at least 2000 px on the long side, JPG or PNG. Tell me which ones must be next to the door. Dark or moody photos suit the passage best.</td><td>Put them in <code>assets-src/intro/photos/</code>. They will be visible in the public video. I won't commit them unless you say so.</td><td>Part 1 (placeholder frames until they arrive)</td></tr>
+  <tr><td>Music: a heroic cinematic theme in a similar mood to the clip (a slow build, low strings and brass), but not its melody. Needs a quiet section that can loop under the site, and a licence that allows portfolio use.</td><td>A royalty-free library (for example Pixabay Music, no attribution needed) or a licensed track. I make a shortlist and you pick.</td><td>Part 12</td></tr>
+  <tr><td>Sound effects: a low swell for the opening, wind or draught, a quiet house hum, light switch clicks, door seal hiss, footsteps on tiles, fabric, rotary lock, latch, door hinge, chair casters, gas lift, keyboard and mouse</td><td>Freesound (CC0 only, free account), or your own recordings with a phone</td><td>Part 12</td></tr>
+</table></div>
+
+<h2>6. Order of work</h2>
+<p>One part at a time. I stop for your review after each part, and you see the result as viewport captures, or as a low-resolution viewport preview video once there is motion.</p>
+
+<div class="step"><header><span class="num">01</span><h3>Intro file, closed room, passage</h3><span class="pill need">in review</span></header>
+<p>Create <code>intro.blend</code> linked to the workbench. Close the room with the ceiling, the right wall and the front wall, with the door opening on the desk's centre line, then build the hallway behind it (since 2026-12-05 a home hallway, not a bunker): the room's plaster and tiles, skirting, recessed downlights, step lights, a switch, a doormat and the frames for your photos. Built by <code>scripts/assets/intro-part01.py</code> (re-runnable; the frames show grey placeholders until your photos are in <code>assets-src/intro/photos/</code>).</p></div>
+<div class="step"><header><span class="num">02</span><h3>Door, rotary lock, handle</h3><span class="pill need">in review</span></header>
+<p>A wood-grain steel security door (walnut finish, pressed panels, architrave, granite threshold) with real hinge pivots, seals, a closer, and working lock, handle and latch parts. Built by <code>scripts/assets/intro-part02.py</code> (re-runnable, after part 01). The <code>Door_Ctrl</code> empty drives it with 0–1 sliders: <code>open</code> (0–95°, the closer arms follow), <code>lock_turn</code> (a quarter turn of the knob and thumbturn; the deadbolt retracts), <code>handle</code> (both levers press down; the latch retracts) and <code>room_glow</code> (the warm line of light under the closed door).</p></div>
+<div class="step"><header><span class="num">03</span><h3>Character and Mixamo</h3><span class="pill you">paused, needs you</span></header>
+<p>Paused on 2026-12-06. You bring the Tripo model (GLB in <code>assets-src/sources/intro/character/</code>): the HD detail is baked onto the Smart Mesh, it is scaled to 1.78 m, given fleece materials and the raised logo print, then exported as FBX. You rig it on Mixamo and download the animations.</p></div>
+<div class="step"><header><span class="num">04</span><h3>Chair</h3><span class="pill need">todo</span></header>
+<p>Download an office chair, improve it to the realism standard and set it in front of the desk.</p></div>
+<div class="step"><header><span class="num">05</span><h3>Animatic</h3><span class="pill need">todo</span></header>
+<p>All twelve camera shots with their timing, the three interaction points and their idle loops, the character roughly blocked, and every sound marker placed. I also time real Cycles test frames here. A low-resolution viewport preview so you can approve the timing before the detailed animation.</p></div>
+<div class="step"><header><span class="num">06</span><h3>Walk, arrive, enter</h3><span class="pill need">todo</span></header>
+<p>Join the Mixamo clips, lock the feet, then bake the hoodie cloth simulation shot by shot and check the logo moves with it.</p></div>
+<div class="step"><header><span class="num">07</span><h3>Lock and handle close-up</h3><span class="pill need">todo</span></header>
+<p>The hand pose library, the lock following the wrist, the latch and the door swing.</p></div>
+<div class="step"><header><span class="num">08</span><h3>Chair pull and sit</h3><span class="pill need">todo</span></header>
+<p>The hand locked to the backrest, the casters, the seat sinking, the settle, the hands to the desk.</p></div>
+<div class="step"><header><span class="num">09</span><h3>Logo opening</h3><span class="pill need">todo</span></header>
+<p>The black start, the raking light on the raised print, the slow push in, the logo-to-hoodie transition, the zoom out to the passage and the passage lights coming up.</p></div>
+<div class="step"><header><span class="num">10</span><h3>Lighting, grade and handoff match</h3><span class="pill need">todo</span></header>
+<p>Light every shot, set the film grade, export the last camera, and lay the last frame over a live screenshot to check that they match.</p></div>
+<div class="step"><header><span class="num">11</span><h3>Final render and encode</h3><span class="pill need">todo</span></header>
+<p>Headless Cycles image sequence, run overnight in chunks (failed frames can be re-rendered), then ffmpeg to MP4, WebM, 720p and a poster.</p></div>
+<div class="step"><header><span class="num">12</span><h3>Interactive player, page and sound</h3><span class="pill you">needs you</span></header>
+<p>The playable segments (drag, touch and keys, spring and damper, idle loops, prompts), a test on your laptop and a tablet, then the Enter screen, video layer, skip, replay, reduced motion, handoff, sound button, cue sheet, Web Audio mix. You pick the music.</p></div>
+
+<h2>7. Risks</h2>
+<div class="scroll"><table>
+  <tr><th>Risk</th><th>What we do</th></tr>
+  <tr><td>Render time on a 4 GB GPU</td><td>Cycles tuned for speed: about 64 samples with adaptive sampling and the OptiX denoiser, light tree, few bounces (2 diffuse, 2 glossy), persistent data between frames, and the black and very dark frames are almost free. Expected 20 to 40 s a frame. I will measure real numbers on test frames of each kind of shot in part 5. If a shot type is still slow, it moves to EEVEE (seconds a frame) where the difference doesn't show, such as the dark wide passage shots, and Cycles stays for the close-ups and the reveal. Haze only in the light shafts, 2K textures at most, 4K only for the logo close-up. Renders run in a separate background process and never block your Blender.</td></tr>
+  <tr><td>Noise or flicker in dark frames</td><td>Dark scenes are where path tracing is noisiest. Enough samples in the haze, the denoiser with its albedo and normal passes, and a check of every shot played back at full speed, not just stills.</td></tr>
+  <tr><td>Hoodie cloth clipping or jittering</td><td>A lower-resolution proxy with collision margins, pinned bands, a bake per shot, and corrective shape keys for any frame that still clips. Sitting against the backrest is the hardest part, so it gets checked frame by frame.</td></tr>
+  <tr><td>Hands that look wrong</td><td>Cut on action, so only shot 7 shows the hand up close, and it uses posed keyframes, not motion capture.</td></tr>
+  <tr><td>A visible jump at the handoff</td><td>Same camera numbers, Cycles with the bake's lights for the last frames, an overlay test, and the cross-fade.</td></tr>
+  <tr><td>Visitors leave during the intro</td><td>About 29.5 s of cutscene (the spec allows up to 30 s), plus the time they spend playing. Skip from the first second, first visit only, and the playable parts carry on by themselves after 15 s.</td></tr>
+  <tr><td>Scrubbing stutters on slower machines</td><td>Short playable segments, every frame a keyframe, 720p on tablets. Tested on your laptop and a tablet before it ships. Fallback: the segment plays at normal speed while you hold.</td></tr>
+  <tr><td>Rendering on your laptop</td><td>Your laptop (i5-12500H, 16 GB RAM, RTX 3050 Laptop 4 GB, 135 GB free) can render it. The limits: 4 GB of graphics memory, so 2K textures and a lean scene; heat, so it renders plugged in, on a hard surface, in chunks overnight. About 1,000 frames at 20 to 40 s each is roughly 6 to 11 hours, one night. While building, every check is a viewport preview, so the long render happens once at the end, plus re-renders of only the shots that change. If the real test frames are slower: EEVEE for the shots where it doesn't show, or a paid render farm (a one-off cost). Not the free SheepIt farm, because your photos and files would go to strangers' computers.</td></tr>
+  <tr><td>Page weight</td><td>The video loads only after the Enter click, and 720p goes to smaller screens.</td></tr>
+  <tr><td>A half-built intro going live</td><td>It stays switched off on the site until part 12 is approved (UI rule: unfinished features don't run).</td></tr>
+</table></div>
+
+<h2>8. Still open</h2>
+<ol class="q">
+  <li><strong>The door after he enters.</strong> My default: he pushes it shut behind him, with a soft click, and the passage goes dark behind him. Otherwise it stays open. This only matters at part 5, the animatic, so it doesn't hold up part 1.</li>
+</ol>
+
+</main>
+</body>
+</html>

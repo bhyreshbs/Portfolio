@@ -12,6 +12,27 @@ The character must remain the same person throughout the sequence, wearing the s
 
 ---
 
+## Direction Changes (2026-12-02) — these override the sections below
+
+The shot-by-shot plan is `intro-plan.html` (repo root). Where this section and an older section disagree, this section wins.
+
+- **2026-12-06, character from images (overrides "built in Blender" / MPFB below):** the character is made from photoreal four-view images (ChatGPT: front, left, back and right, flat studio light, hood up with the face in shadow, no logo) turned into a model with Tripo AI (multiview; Smart Mesh in quads, plus an HD model whose detail is baked onto it). In Blender it is scaled to 1.78 m, gets real fleece materials and the real logo as a puff-print decal between the shoulder blades, then goes to Mixamo. Paused until the user brings the model.
+- **2026-12-05, home hallway (overrides the bunker bullets below):** the passage is now a hallway in his home, not a bunker: the room's own plaster on the walls and ceiling (same dark colour), the room's floor tiles running through the door, a painted skirting, recessed deep-baffle downlights (warm, ~2700 K) every 1.5 m with low wedge step lights between them, a light switch by the door and a coir doormat. No concrete, conduit, cable tray, bulkheads, CCTV, extinguisher, stencil or haze. The photo frames and picture lights stay. The **door** is a steel security door with a printed **walnut wood-grain** finish under a satin lacquer, two pressed panels per face, a moulded architrave on the hallway side and a polished black granite threshold; no kick plate. The rotary lock, levers, hinges and closer stay. The lights are driven from `Intro_Lights_Ctrl` (`downlights`, `footlights`, `picture_lights`; each downlight also has `lamp_on`).
+
+- **Look:** highly realistic and very cinematic. It should feel like walking into a **secret bunker**, a secretive location. Every frame renders in **Cycles**, not EEVEE, with real-camera behaviour (35/50/85 mm lenses, shallow depth of field, focus pulls, 180° shutter motion blur, a very small handheld drift on follow shots) and a film finish (AgX, cool shadows, slight vignette and chromatic aberration, soft bloom, fine grain). Letterboxed 2.39:1 for the story; the bars open at the reveal.
+- **Opening (replaces "Darkness, Footsteps and Hallway Reveal" as the first beat):** inspired by the emblem reveal in *The Amazing Spider-Man 2* (2014), not copied, and none of the film's footage or score is used. A fully black screen; the user's logo appears out of the dark (a raised print, lit by one raking light); it turns out to be the print on the back of his hoodie; the camera pulls back to him standing in the passage. Heroic music in a similar mood. After the reveal, wind gushes in slowly under the music, then the footsteps fade in the same way.
+- **The logo reacts to the fabric:** the hoodie is a real cloth simulation. The logo is part of the hoodie's surface, so it stretches, creases and swings with every step, and a slow draught ripples it in the opening. It is stiffer than the fleece, like a real puff print.
+- **Hood up**, always: no face and no hair are ever visible.
+- **Logo on the hoodie is allowed.** It already appears in the site UI (the navbar); the "no logo on objects" rule is for the desk objects.
+- **Room and passage:** the workbench is in a closed room. The door is in the front wall, straight across from the workbench, so passage, door and desk sit on one line. Outside the door is a dark **bunker passage** (about 1.4 m wide, 6 m long): board-formed concrete walls with formwork seams, tie holes, water stains and efflorescence; a worn, damp sealed-concrete floor with a drain; exposed conduit, cable tray and caged bulkhead lights that clunk on one after another; a small security camera above the door; thin haze in the light shafts.
+- **The user's photos** hang along the passage walls as framed prints (black metal frames, white mounts, glass), each lit as he passes. The user provides them (`assets-src/intro/photos/`).
+- **Door:** still modern and minimal with the round rotary lock and handle (Section 2), but now a heavy matte-black steel security door, about 60 mm thick, in a steel frame with rubber seals and a closer.
+- **The room stays the baked workbench room** so it matches the live site; the bunker character belongs to the passage and the door.
+- **Interactive, like a game (not a passive video):** like realistic games that mix cutscenes with playable moments. The logo opening, the passage walk, the sit and the reveal play by themselves. At the **lock, the door and the chair** the story waits in a seamless idle loop, and the visitor's drag, touch or key moves those pre-rendered segments frame by frame (turn the lock, push the heavy door with weight and momentum, pull the chair). Sound cues fire on frame crossings in either direction. Mouse, touch and keyboard all work; after 15 s without input the action plays by itself; Skip/Esc always work. A slight look-around from overscan frames, off under reduced motion. The camera stays on its rendered path (free movement would need a live 3D passage, which would lose the realism).
+- **Duration:** about 29.5 s of cutscene, under the 30 s ceiling, plus however long the visitor spends playing.
+
+---
+
 ## 0. Production Approach — Decided
 
 ### Tool choice: Blender, not AI-generated video
@@ -32,7 +53,7 @@ Do **not** run the intro as a real-time skinned-mesh animation in the browser. A
 
 Instead:
 
-1. Render the intro from Blender (EEVEE for speed, Cycles only if render time allows) as a compressed video.
+1. Render the intro from Blender in Cycles (decided 2026-12-02, for realism; rendered overnight in chunks) as a compressed video.
 2. Play it in a full-screen `<video>` element layered above the Three.js canvas.
 3. Load the Three.js scene in the background while the video plays.
 4. The final video frame uses the exact camera transform, focal length and lighting of the interactive scene's starting view.
@@ -245,6 +266,8 @@ As the camera approaches the back of the black hoodie:
 The transition should feel like the camera is travelling through the user's identity/logo.
 
 Do not copy any existing film's logo animation or transition.
+
+> **2026-12-02:** this push-in transition is replaced by the logo opening at the start (see "Direction Changes"): the logo appears from the dark and is revealed as the print on his hoodie. That opening is inspired by the emblem reveal in *The Amazing Spider-Man 2*, with the user's own logo, music and sound, and none of the film's material.
 
 ### Practical note
 
