@@ -32,9 +32,10 @@ type Pose = { fov: number; pos: V3; look: V3 };
  */
 const POSES: Record<StopId, { wide: Pose; tall: Pose; parallax: number }> = {
   desk: {
-    // the whole desk from the front right (Blender's Cam_Reference angle), pulled back and aimed so the
-    // headphones and pen cup at the left end sit clear of the text column (projected, not guessed)
-    wide: { fov: 28, pos: [1.287, 1.714, 2.925], look: [0.3, 0.1, 0.1] },
+    // the whole desk three-quarter from the front right, from about 1.43 m above the floor (which is
+    // at y = -0.75), aimed up the wall so the logo sign above the monitor (y 0.62 to 0.90) is in frame
+    // with the desk's front edge; fitFor keeps it clear of the text
+    wide: { fov: 34, pos: [1.7, 0.68, 1.85], look: [0.6, 0.3, -0.1] },
     tall: { fov: 52, pos: [0.95, 1.7, 2.7], look: [0.75, 0.35, -0.05] },
     parallax: 1,
   },
@@ -63,8 +64,8 @@ const POSES: Record<StopId, { wide: Pose; tall: Pose; parallax: number }> = {
     parallax: 0.3,
   },
   contact: {
-    // pulled up and back over the whole desk
-    wide: { fov: 28, pos: [1.2, 1.9, 2.7], look: [0.3, 0.08, 0.08] },
+    // the home view, stepped back and a little higher: the whole desk and the sign again, as a closing shot
+    wide: { fov: 34, pos: [1.85, 0.9, 2.15], look: [0.6, 0.3, -0.08] },
     tall: { fov: 50, pos: [0.95, 1.7, 1.9], look: [0.85, 0.3, 0.0] },
     parallax: 0.8,
   },
@@ -159,7 +160,7 @@ function fitFor(stop: StopId, pose: Pose, aspect: number, edge: number | undefin
 }
 
 // Where the intro move starts, before settling on the desk pose
-const INTRO_FROM: Record<"wide" | "tall", V3> = { wide: [-0.2, 1.6, 3.5], tall: [0.92, 2.3, 3.2] };
+const INTRO_FROM: Record<"wide" | "tall", V3> = { wide: [0.75, 1.1, 3.0], tall: [0.92, 2.3, 3.2] };
 // Travel between stops rises a little in the middle instead of sliding along the desk: up to 10 cm,
 // and less on short moves (a share of the distance), so a close-up to close-up move (About to
 // Skills, ~20 cm) doesn't climb above its target and come back down, which read as two moves

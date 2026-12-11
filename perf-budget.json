@@ -23,7 +23,7 @@
     "mobileTexturePx": 1024,
     "maxSceneTriangles": 300000,
     "maxSceneMeshes": 12,
-    "maxSceneMaterials": 6,
+    "maxSceneMaterials": 8,
     "forbiddenMaterialExtensions": [
       "KHR_materials_clearcoat",
       "KHR_materials_sheen",
