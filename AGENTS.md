@@ -14,7 +14,7 @@ Vite 8 (Rolldown), TypeScript 7, oxlint, Zustand 5, GSAP 3.15 with ScrollTrigger
 
 # The desk is baked in Blender (public/models/v2)
 
-The scene is six baked GLBs, not live-lit models: `env` (room, desk, chargers), `tech`, `items`, `stylus`, `card`, `screens`.
+The scene is eight baked GLBs, not live-lit models: `room` (walls, slat wall, shelf, sign), `floor` (floor, rug), `desk` (desk, chargers), `tech`, `items`, `stylus`, `card`, `screens`.
 Lighting is baked into WebP atlases; materials are unlit (`KHR_materials_unlit`), so there are no lights, shadows or environment
 in `Scene.tsx`. Only the three screens, the stylus and the polaroid card are separate, because they move or show live content.
 Dark theme only so far (the light theme still needs its own bake).
@@ -22,8 +22,10 @@ Dark theme only so far (the light theme still needs its own bake).
 Rebuild after changing `assets-src/blender/workbench/workbench.blend` (Blender 5.3 portable, run headless with `-b`, never inside
 the GUI for bakes; `blender.exe -b <blend> --python <script> -- <args>`):
 
-1. `scripts/assets/bake.py --group env|tech|items|stylus|card|screens --size 2048 --samples 256 --decimate <tris> --out assets-src/bake/<run>`
+1. `scripts/assets/bake.py --group room|floor|desk|tech|items|stylus|card|screens --size 2048 --samples 256 --decimate <tris> --out assets-src/bake/<run>`
    (`stylus` uses `--frame axis`, `card` uses `--albedo --frame Polaroid_Card_Root`). `--dry` reports texel density without baking.
+   Faces no site camera sees (stops, flights and intro, read from `POSES`/`INTRO_FROM` in `Scene.tsx`) go to a low-res `~far`
+   part, so move a stop and re-bake. The atlas is denoised from the linear bake, guided by albedo and normal bakes (`denoise.py`).
 2. `scripts/assets/export-layout.py -- assets-src/bake/layout.json`, then copy changed poses into `src/components/workbench/layout.ts`
    (also the `*_frame.json` files for the stylus and the card).
 3. `node scripts/assets/pack-models.mjs assets-src/bake/<run>` (WebP, Draco, unlit), then `npm run check:assets`.

@@ -2,13 +2,14 @@
 /**
  * Turn the raw baked GLBs from Blender (assets-src/bake/<run>/) into the site's models (public/models/v2).
  *
- *   node scripts/assets/pack-models.mjs assets-src/bake/v11
+ *   node scripts/assets/pack-models.mjs assets-src/bake/v12
  *
  * For each baked file:
  *   - the atlas PNG becomes WebP (EXT_texture_webp), same pixels, a fraction of the size
  *   - NORMAL/TANGENT attributes are dropped (unlit: nothing reads them)
  *   - the material is marked KHR_materials_unlit, so three.js builds a MeshBasicMaterial from it
  *   - the geometry is Draco compressed (the decoder is served from /draco)
+ * Files missing from the run (card, screens when only the lit groups were re-baked) are left as they are.
  * Budgets are checked by `npm run check:assets`.
  */
 import { readFileSync, mkdirSync, rmSync, existsSync, statSync } from "node:fs";
@@ -21,13 +22,16 @@ import { prune, dedup } from "@gltf-transform/functions";
 import draco3d from "draco3dgltf";
 
 const root = resolve(import.meta.dirname, "..", "..");
-const run = resolve(root, process.argv[2] ?? "assets-src/bake/v11");
+const run = resolve(root, process.argv[2] ?? "assets-src/bake/v12");
 const outDir = resolve(root, "public", "models", "v2");
 mkdirSync(outDir, { recursive: true });
 
 // [raw glb, atlas png (null: no texture), output name, webp quality]
 const JOBS = [
-  ["env_dark.glb", "env_dark_dn.png", "env.glb", 90],
+  // the room, floor and desk each have their own atlas (one shared atlas blurred the walls and the desktop)
+  ["room_dark.glb", "room_dark_dn.png", "room.glb", 92],
+  ["floor_dark.glb", "floor_dark_dn.png", "floor.glb", 92],
+  ["desk_dark.glb", "desk_dark_dn.png", "desk.glb", 92],
   ["tech_dark.glb", "tech_dark_dn.png", "tech.glb", 90],
   ["items_dark.glb", "items_dark_dn.png", "items.glb", 90],
   ["stylus_dark.glb", "stylus_dark_dn.png", "stylus.glb", 92],
@@ -41,6 +45,8 @@ const io = new NodeIO()
     "draco3d.decoder": await draco3d.createDecoderModule(),
     "draco3d.encoder": await draco3d.createEncoderModule(),
   });
+// Pillow does the WebP encode; Windows has the py launcher, not always a python on PATH
+const PY = process.env.PYTHON ? [process.env.PYTHON] : process.platform === "win32" ? ["py", "-I"] : ["python3", "-I"];
 const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
 
 for (const [rawName, pngName, outName, quality] of JOBS) {
@@ -55,7 +61,7 @@ for (const [rawName, pngName, outName, quality] of JOBS) {
   // 1. texture -> WebP
   if (pngName) {
     const webp = join(tmpdir(), `${outName}.webp`);
-    execFileSync("python", [join(root, "scripts", "assets", "png2webp.py"), join(run, pngName), webp, String(quality)], { stdio: "pipe" });
+    execFileSync(PY[0], [...PY.slice(1), join(root, "scripts", "assets", "png2webp.py"), join(run, pngName), webp, String(quality)], { stdio: "pipe" });
     const tex = r.listTextures()[0];
     tex.setImage(readFileSync(webp)).setMimeType("image/webp");
     rmSync(webp);

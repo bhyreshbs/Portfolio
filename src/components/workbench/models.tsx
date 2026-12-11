@@ -12,8 +12,12 @@ import { useGLTF } from "@react-three/drei";
 useGLTF.setDecoderPath("/draco/");
 
 export const MODELS = {
-  /** Room: walls, floor, the desk, the wall socket and the chargers plugged into it */
-  env: "/models/v2/env.glb",
+  /** Room: walls, slat wall and its light bars, shelf, diamond panels, the logo sign, the wall socket */
+  room: "/models/v2/room.glb",
+  /** Herringbone floor and the rug under the desk */
+  floor: "/models/v2/floor.glb",
+  /** The desk and the chargers plugged in beside it */
+  desk: "/models/v2/desk.glb",
   /** Monitor and bar, laptop and stand, keyboard, mouse and pad, the polaroid's stand, cables */
   tech: "/models/v2/tech.glb",
   /** Headphones, controller, tablet body, pen cup and pens */

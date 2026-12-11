@@ -10,8 +10,8 @@ import { MODELS, useBaked, useScreenGeometry } from "./models";
 import { CARD, STYLUS, TABLET_SCREEN, type V3 } from "./layout";
 
 /*
- * Bhyresh's desk, baked in Blender (scripts/assets/bake.py): the room, the desk and everything on
- * it arrive as three unlit meshes whose lighting (the monitor's bar, the screens' glow, the
+ * Bhyresh's desk, baked in Blender (scripts/assets/bake.py): the room, the floor, the desk and everything on
+ * it arrive as five unlit meshes whose lighting (the monitor's bar, the screens' glow, the
  * shadows) is already in their textures. Units are metres, the desktop is y = 0, +z points at the
  * viewer. Only what moves or shows live content is separate:
  *   - the monitor, laptop and tablet displays (screens.glb: canvas textures drawn here),
@@ -19,14 +19,18 @@ import { CARD, STYLUS, TABLET_SCREEN, type V3 } from "./layout";
  *   - the polaroid card (is picked up and turned over at the About stop).
  */
 
-/** The set itself: room + desk + chargers, the tech on the desk, and the loose items. */
+/** The set itself: room, floor, desk + chargers, the tech on the desk, and the loose items. */
 export function BakedDesk() {
-  const env = useBaked(MODELS.env);
+  const room = useBaked(MODELS.room);
+  const floor = useBaked(MODELS.floor);
+  const desk = useBaked(MODELS.desk);
   const tech = useBaked(MODELS.tech);
   const items = useBaked(MODELS.items);
   return (
     <>
-      <primitive object={env} />
+      <primitive object={room} />
+      <primitive object={floor} />
+      <primitive object={desk} />
       <primitive object={tech} />
       <primitive object={items} />
     </>

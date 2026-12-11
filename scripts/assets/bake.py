@@ -30,14 +30,21 @@ T0 = time.time()
 def log(*s):
     print("BAKE| %6.1fs |" % (time.time() - T0), *s, flush=True)
 
+a.out = os.path.abspath(a.out)   # image.save() resolves relative paths against the blend, not the cwd
 os.makedirs(a.out, exist_ok=True)
 scene = bpy.context.scene
 
 # ---------------------------------------------------------------- groups
 PEN = re.compile(r"^(Pen_Bic|Pen_Black|Pen_Copper|Pen_Pencil|Pen_Retract|Pen_Steel|PenCup)")
 SCREENS = {"Screen", "Laptop_Screen"}
+def _col(o): return o.users_collection[0].name
+def _room(o): return _col(o) == "Room" or _col(o).startswith("Room_")  # Room and its child collections (slats, shelf, sign...)
+FLOOR = {"Floor", "Rug"}
 GROUPS = {
-    "env":   lambda o: o.users_collection[0].name in ("Room", "Desk", "Chargers"),
+    # the room is three atlases: the walls and everything on them, the floor and the rug, the desk and the chargers
+    "room":  lambda o: _room(o) and o.name not in FLOOR,
+    "floor": lambda o: o.name in FLOOR,
+    "desk":  lambda o: _col(o) in ("Desk", "Chargers"),
     "tech":  lambda o: (o.users_collection[0].name in ("Monitor", "Laptop", "Keyboard", "Mouse")
                         and not PEN.match(o.name) and o.name not in SCREENS)
                        or o.name in ("Polaroid_Stand", "Polaroid_Stand_Felt", "Polaroid_Stand_Rest"),
@@ -49,8 +56,11 @@ GROUPS = {
 }
 # relative texel density (hero surfaces high, big dark room low)
 DENS_W = [  # (regex, relative texel density) - first match wins; lettering/fine detail lives on the high ones
-    (r"^(Wall_Back|Wall_Left|Floor)$", 0.02), (r"^Skirting$", 0.1), (r"^Wall_Socket", 0.5),
-    (r"^Desk_Top$", 8.0), (r"^Charger_", 10.0),
+    # room: the side wall and the slats fill most of the frame; the felt shows only in the gaps, the back wall not at all
+    (r"^(Wall_Left|Skirting|Slat_Wall_Slats|Floor|Rug)$", 1.0), (r"^Wall_Back$", 0.2), (r"^Slat_Wall_Felt$", 0.35),
+    (r"^(Slat_Wall_Cove|Side_Wall_Cove)$", 0.5), (r"^Diamond_", 1.5), (r"^Wall_Light_Bar", 1.5),
+    (r"^(Sign_|Wall_Socket)", 4.0), (r"^(Book_|Art_|Plant_|Speaker_|Shelf_|PictureLight)", 2.5),
+    (r"^Desk_Top$", 3.0), (r"^Charger_", 4.0), (r"^Desk_", 1.0),
     (r"^Kb_Keycaps$", 16.0), (r"^Kb_Knob$", 6.0), (r"^Kb_(Label|Port_Strip|Rail)", 3.0),
     (r"^Lap_Keys$", 8.0), (r"^Lap_(Trackpad|TouchID|Port|Hinge|Camera|Gasket|Bezel)", 4.0),
     (r"^(Lap_Base|Lap_Lid)$", 4.0), (r"^Stand_", 3.0),
@@ -62,11 +72,15 @@ DENS_W = [  # (regex, relative texel density) - first match wins; lettering/fine
     (r"^Mouse_Body$", 10.0),
     (r"^(Mouse_|Pencil_Body|Pad_)", 3.0),
 ]
+FAR = 0.03  # faces no camera stop can see (undersides, backs, room outside the frame): a few texels, never holes
 def density(name):
     n = name.replace("low_", "")
+    k = FAR if n.endswith("~far") else 1.0
+    n = n.replace("~far", "")
     for rx, w in DENS_W:
-        if re.match(rx, n): return w
-    return 1.0
+        if re.match(rx, n): return w * k
+    return k
+UNFOLD = re.compile(r"^Slat_Wall_Slats$")
 LEFT_OUT = re.compile(r"Legend|Logo|Icons|Stitch|Print|Seam|Cutter|LegHole|PlateSlot|FlatCut|Mesh_plain")
 
 # ---------------------------------------------------------------- theme
@@ -170,6 +184,156 @@ for o in low_src:
     col.objects.link(n)
     lows.append(n)
 
+# ---------------------------------------------------------------- what the site's camera can see
+# Texels go where the camera looks. The camera set is read from Scene.tsx: every stop (wide and tall), the
+# flights between any two stops (navigation jumps go straight there, with their lift) and the intro move.
+# Faces no camera can see (desk underside, object bottoms, monitor rear, the room outside the frame, the floor
+# under the rug) are split into a "<name>~far" part with FAR density: kept, so a pose between samples never
+# shows a hole, but they no longer take a third of the atlas. Big faces are cut on a 10 cm grid first, so a
+# wall or the floor is split along the edge of the frame instead of all-or-nothing.
+import numpy as np
+from mathutils import Vector
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CULL = a.group not in ("stylus", "card")   # these two move: any side can face the camera
+OCCLUDE = {"Floor", "Wall_Back"}           # big planes that are hidden behind something (the rug, the felt)
+GRID = 0.10
+
+def site_cameras():
+    src = open(os.path.join(ROOT, "src", "components", "workbench", "Scene.tsx"), encoding="utf8").read()
+    num = r"(-?[\d.]+)"
+    vec = r"\[\s*%s,\s*%s,\s*%s\s*\]" % (num, num, num)
+    poses = {"wide": [], "tall": []}
+    for m in re.finditer(r"(wide|tall):\s*\{\s*fov:\s*%s,\s*pos:\s*%s,\s*look:\s*%s" % (num, vec, vec), src):
+        g = [float(x) for x in m.groups()[1:]]
+        poses[m.group(1)].append((g[0], g[1:4], g[4:7]))
+    tail = src.split("INTRO_FROM", 1)[1][:200]   # its declaration: { wide: [x, y, z], tall: [x, y, z] }
+    intro = {k: [float(x), float(y), float(z)] for k, x, y, z in re.findall(r"(wide|tall):\s*%s" % vec, tail)}
+    assert len(poses["wide"]) >= 6 and len(poses["wide"]) == len(poses["tall"]) and len(intro) == 2, (poses, intro)
+    cams = []
+    lerp = lambda p, q, t: [p[i] + (q[i] - p[i]) * t for i in range(3)]
+    for shape, aspect in (("wide", 2.0), ("tall", 0.85)):
+        P = poses[shape]
+        for fov, pos, look in P:
+            cams.append((fov, pos, look, aspect))
+        for i in range(len(P)):
+            for j in range(i + 1, len(P)):
+                (f0, p0, l0), (f1, p1, l1) = P[i], P[j]
+                d = math.dist(p0, p1)
+                for t in (0.25, 0.5, 0.75):
+                    p = lerp(p0, p1, t); p[1] += math.sin(math.pi * t) * min(0.14, d * 0.06)
+                    cams.append((f0 + (f1 - f0) * t, p, lerp(l0, l1, t), aspect))
+        f0, p0, l0 = P[0]
+        for t in (0.0, 0.35, 0.7):
+            cams.append((f0, lerp(intro[shape], p0, t), l0, aspect))
+    out = []
+    for fov, p, l, aspect in cams:   # three.js (x, y up, z toward the viewer) -> Blender (x, -z, y)
+        pos = np.array([p[0], -p[2], p[1]]); look = np.array([l[0], -l[2], l[1]])
+        fwd = look - pos; fwd /= np.linalg.norm(fwd)
+        right = np.cross(fwd, [0, 0, 1]); right /= np.linalg.norm(right)
+        up = np.cross(right, fwd)
+        tv = math.tan(math.radians(fov) / 2) * 1.35           # framing zoom-out (fitFor) and parallax
+        out.append((pos, fwd, right, up, tv * aspect * 1.15, tv))  # + the film offset that shifts the frame
+    return out
+
+def in_frustum(cam, pts):
+    pos, fwd, right, up, th, tv = cam
+    v = pts - pos; z = v @ fwd
+    zc = np.maximum(z, 1e-6)
+    return (z > 0.02) & (np.abs(v @ right) <= th * zc) & (np.abs(v @ up) <= tv * zc)
+
+def grid_cut(me):
+    """Cut faces larger than a grid cell on world-aligned planes GRID apart (coplanar pieces are merged again later)."""
+    bm = bmesh.new(); bm.from_mesh(me)
+    cut = False
+    for ax in range(3):
+        lo = min(v.co[ax] for v in bm.verts); hi = max(v.co[ax] for v in bm.verts)
+        for k in range(math.floor(lo / GRID) + 1, math.ceil(hi / GRID)):
+            c = k * GRID
+            big = [f for f in bm.faces if f.calc_area() > 2 * GRID * GRID
+                   and min(v.co[ax] for v in f.verts) < c - 1e-5 and max(v.co[ax] for v in f.verts) > c + 1e-5]
+            if not big: continue
+            geom = big + list({e for f in big for e in f.edges}) + list({v for f in big for v in f.verts})
+            co = Vector((0, 0, 0)); co[ax] = c; no = Vector((0, 0, 0)); no[ax] = 1
+            bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no)
+            cut = True
+    bm.to_mesh(me); bm.free()
+    return cut
+
+def seen_faces(me, occlude, dg):
+    F = len(me.polygons)
+    co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+    cen = np.empty(F * 3); me.polygons.foreach_get("center", cen); cen = cen.reshape(-1, 3)
+    nor = np.empty(F * 3); me.polygons.foreach_get("normal", nor); nor = nor.reshape(-1, 3)
+    ls = np.empty(F, dtype=np.int64); me.polygons.foreach_get("loop_start", ls)
+    lt = np.empty(F, dtype=np.int64); me.polygons.foreach_get("loop_total", lt)
+    lv = np.empty(len(me.loops), dtype=np.int64); me.loops.foreach_get("vertex_index", lv)
+    le = np.empty(len(me.loops), dtype=np.int64); me.loops.foreach_get("edge_index", le)
+    # an open surface (a plane, a leaf) shows its back too: only closed meshes may drop back faces
+    open_mesh = bool((np.bincount(le, minlength=len(me.edges)) == 1).any())
+    order = np.argsort(ls); starts = ls[order]   # each face's loops are contiguous: one segment per face
+    vis = np.zeros((F, len(CAMS)), dtype=bool)
+    for ci, cam in enumerate(CAMS):
+        d = ((cam[0] - cen) * nor).sum(1)
+        facing = (np.abs(d) > 1e-7) if open_mesh else (d > 1e-7)
+        anyv = np.empty(F, dtype=bool)
+        anyv[order] = np.logical_or.reduceat(in_frustum(cam, co)[lv], starts)
+        vis[:, ci] = facing & (anyv | in_frustum(cam, cen))
+    seen = vis.any(1)
+    if occlude:   # ray-cast from the face (centre and corners pulled in) toward each camera that could see it
+        for fi in np.nonzero(seen)[0]:
+            n = Vector(nor[fi]); c = Vector(cen[fi])
+            vs = [Vector(co[lv[li]]) for li in range(ls[fi], ls[fi] + lt[fi])]
+            samples = [c] + [c + (v - c) * 0.8 for v in vs]
+            hit_free = False
+            for ci in np.nonzero(vis[fi])[0][:48]:
+                cp = Vector(CAMS[ci][0])
+                for s in samples:
+                    o = s + n * 0.002; dv = cp - o; dist = dv.length
+                    if not scene.ray_cast(dg, o, dv / dist, distance=dist)[0]:
+                        hit_free = True; break
+                if hit_free: break
+            seen[fi] = hit_free
+    return seen
+
+def split_part(n, keep):
+    """Copy of object n holding only the faces where keep is True (the rest deleted), coplanar pieces merged."""
+    me = n.data.copy()
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f, k in zip(bm.faces, keep) if not k], context="FACES")
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(0.5), verts=bm.verts[:], edges=bm.edges[:],
+                             delimit={"NORMAL"})
+    bm.to_mesh(me); bm.free()
+    return me
+
+if CULL:
+    CAMS = site_cameras()
+    log("cameras", len(CAMS), "(stops, flights between them, intro; wide and tall)")
+    was_cut = {n.name for n in lows if grid_cut(n.data)}
+    bpy.context.view_layer.update()
+    _dgv = bpy.context.evaluated_depsgraph_get()
+    tot = far_area = 0.0
+    for n in list(lows):
+        src_name = n.name[4:]
+        seen = seen_faces(n.data, src_name in OCCLUDE, _dgv)
+        areas = np.empty(len(n.data.polygons)); n.data.polygons.foreach_get("area", areas)
+        tot += areas.sum(); far_area += areas[~seen].sum()
+        if seen.all():
+            if n.name in was_cut:   # merge the grid pieces again
+                old = n.data; n.data = split_part(n, seen); bpy.data.meshes.remove(old)
+            continue
+        far_me = split_part(n, ~seen)
+        if seen.any():
+            old = n.data; n.data = split_part(n, seen); bpy.data.meshes.remove(old)
+        else:
+            lows.remove(n); bpy.data.objects.remove(n)
+        f = bpy.data.objects.new("low_" + src_name + "~far", far_me)
+        col.objects.link(f); lows.append(f)
+    log("culled: %.1f of %.1f m2 unseen (%.0f%%)" % (far_area, tot, 100 * far_area / max(tot, 1e-9)))
+    for n in lows:
+        if n.name.endswith("~far") or n.name[4:] in OCCLUDE or n.name[4:] in FLOOR or n.name[4:].startswith(("Wall_", "Slat_Wall", "Desk_Top")):
+            areas = np.empty(len(n.data.polygons)); n.data.polygons.foreach_get("area", areas)
+            if areas.sum() > 0.2: log("  %-28s %6.2f m2  %5d faces" % (n.name[4:], areas.sum(), len(n.data.polygons)))
+
 # unwrap each part (area-weighted so texel density is even), then join and pack
 bpy.ops.object.select_all(action="DESELECT")
 for n in lows:
@@ -180,7 +344,10 @@ for n in lows:
     n.select_set(True); bpy.context.view_layer.objects.active = n
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(88), island_margin=0.002, area_weight=0.6)
+    if UNFOLD.match(n.name[4:]):   # open strips (each slat: side, bevels, front, bevels, side) unfold flat, one island each
+        bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.002)
+    else:
+        bpy.ops.uv.smart_project(angle_limit=math.radians(88), island_margin=0.002, area_weight=0.6)
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -243,7 +410,8 @@ low.name = a.group + "_low"
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.uv.select_all(action="SELECT")
-bpy.ops.uv.pack_islands(rotate=True, margin=0.0006, shape_method="CONCAVE")
+# wider gaps than before (0.0006), so mipmaps at a slant mix less of the neighbours; FRACTION margins halve coverage with ~1k thin islands
+bpy.ops.uv.pack_islands(rotate=True, margin_method="SCALED", margin=0.001, shape_method="CONCAVE")
 bpy.ops.object.mode_set(mode="OBJECT")
 # coverage report
 bm = bmesh.new(); bm.from_mesh(low.data); uv = bm.loops.layers.uv.active
@@ -257,7 +425,7 @@ log("low tris", sum(len(p.vertices) - 2 for p in low.data.polygons), "uv coverag
 # texel density report (mm per pixel) for objects of interest
 _bm = bmesh.new(); _bm.from_mesh(low.data); _uv = _bm.loops.layers.uv.active; _bm.faces.ensure_lookup_table()
 for name, i0, i1 in ranges:
-    if not re.match(r"(Kb_Keycaps|Kb_Knob|Lap_Keys|Lap_Trackpad|Ctrl_Body|Mouse_Body|Bar_Sleeve|Pencil_Body|Pad_Body|Desk_Top|PenCup_Shell|Pen_BicA_Cap|Pen_Pencil_Body|Mon_Housing|Mon_Column|Mon_Base_Disc|Lap_Base|Lap_Lid|Stand_Side_L)", name): continue
+    if not re.match(r"(Kb_Keycaps|Kb_Knob|Lap_Keys|Lap_Trackpad|Ctrl_Body|Mouse_Body|Bar_Sleeve|Pencil_Body|Pad_Body|Desk_Top|PenCup_Shell|Pen_BicA_Cap|Pen_Pencil_Body|Mon_Housing|Mon_Column|Mon_Base_Disc|Lap_Base|Lap_Lid|Stand_Side_L|Floor|Rug|Wall_Left|Slat_Wall_Slats|Slat_Wall_Felt|Diamond_Wall_Pieces|Sign_Plate|Shelf_Board|Book_A_Cover)", name): continue
     a3 = au = 0.0
     for f in _bm.faces[i0:i1]:
         a3 += f.calc_area()
@@ -266,6 +434,7 @@ for name, i0, i1 in ranges:
     if au > 0: log("DENS %-14s %.2f mm/px  (%d tris)" % (name, 1000 * math.sqrt(a3 / au) / a.size, i1 - i0))
 _bm.free()
 if a.dry:
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, a.group + "_dry.blend"), copy=True)
     log("DRY RUN DONE"); sys.exit(0)
 
 # ---------------------------------------------------------------- bake material
@@ -321,15 +490,47 @@ for name, i0, i1 in ranges:
 bm.free(); del px
 tag = "flat" if a.albedo else a.theme
 png = os.path.join(a.out, "%s_%s.png" % (a.group, tag))
-img.save_render(png, scene=scene)
+img.save_render(png, scene=scene)   # tone-mapped, not denoised: kept to compare against
 log("wrote", png)
 if not a.albedo:
     import subprocess
+
+    def save_exr(im, path):
+        im.filepath_raw = path; im.file_format = "OPEN_EXR"; im.save()   # raw float buffer, linear
+
+    raw = png.replace(".png", "_raw.exr"); save_exr(img, raw)
+    log("raw", raw, "tagged", img.colorspace_settings.name)
+    # guides for the denoiser: the same bake setup, few samples (the colour and normal passes converge fast)
+    scene.cycles.samples = 16
+    guides = {}
+    for kind in ("albedo", "normal"):
+        g = bpy.data.images.new("%s_%s" % (a.group, kind), a.size, a.size, alpha=False, float_buffer=True)
+        g.colorspace_settings.name = "Non-Color" if kind == "normal" else "Linear Rec.709"   # reflectance, linear
+        tex.image = g; nt.nodes.active = tex
+        if kind == "albedo":   # diffuse + glossy colour, like Cycles' own denoising albedo (metals are black in diffuse)
+            acc = np.zeros(a.size * a.size * 4, dtype=np.float32); buf = np.empty_like(acc)
+            for t in ("DIFFUSE", "GLOSSY", "TRANSMISSION"):
+                bpy.ops.object.bake(type=t, pass_filter={"COLOR"}); g.pixels.foreach_get(buf); acc += buf
+            np.clip(acc, 0.0, 1.0, out=acc); acc[3::4] = 1.0
+            g.pixels.foreach_set(acc)
+        else:
+            b.normal_space = "OBJECT"   # the low mesh is in world space, so object space is world space
+            bpy.ops.object.bake(type="NORMAL")
+            buf = np.empty(a.size * a.size * 4, dtype=np.float32); g.pixels.foreach_get(buf)
+            buf[0::4] = buf[0::4] * 2 - 1; buf[1::4] = buf[1::4] * 2 - 1; buf[2::4] = buf[2::4] * 2 - 1
+            g.pixels.foreach_set(buf)   # OIDN wants normals in [-1, 1]
+        guides[kind] = png.replace(".png", "_%s.exr" % kind); save_exr(g, guides[kind])
+        log("guide", kind, guides[kind])
+    tex.image = img
+    scene.cycles.samples = a.samples
+    vs = scene.view_settings
     dn = png.replace(".png", "_dn.png")
     subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", "--python",
-                    os.path.join(os.path.dirname(os.path.abspath(__file__)), "denoise.py"), "--", png, dn],
+                    os.path.join(os.path.dirname(os.path.abspath(__file__)), "denoise.py"), "--", raw, dn,
+                    "--albedo", guides["albedo"], "--normal", guides["normal"], "--view", vs.view_transform,
+                    "--look", vs.look, "--exposure", str(vs.exposure), "--gamma", str(vs.gamma)],
                    check=True, stdout=subprocess.DEVNULL)
-    log("denoised", dn)
+    log("denoised", dn, "(guided, %s)" % vs.view_transform)
     png = dn
 
 # UV rectangles the site needs (card: photo face, back face, for drawing text / swapping the photo)
