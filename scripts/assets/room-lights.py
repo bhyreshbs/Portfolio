@@ -8,7 +8,7 @@ Idempotent: empties and rebuilds its own collection Room_LEDs (a child of Room, 
 own lights in Lights_Dark (LED_Bar_<n>_Wall/_Side/_Room, Sign_Halo); every other value it sets is absolute. Saves when
 run headless only.
 
-  Light bars   Five slim surface-mounted wall lights on the slats, after the user's reference (2026-12-11): an opal
+  Light bars   Four slim surface-mounted wall lights on the slats, after the user's reference (2026-12-11): an opal
                polycarbonate body, 14 x 10 mm with 3 mm radii, glowing on the front and both sides, black aluminium
                end caps and two hidden black standoffs that hold it 10 mm off a slat's centre line. Staggered heights,
                placed by ray-casting from every site camera stop (wide and tall layouts): the two tallest stand either
@@ -43,7 +43,6 @@ def slat_centre(i):
 
 # bars: (slat index, z bottom, z top); slat centres run -0.70 + 0.04 i
 BARS = [
-    (7, -0.52, 0.30),    # x -0.42: low at the left, under the shelf and past the desk's end, down towards the floor
     (16, 0.44, 1.40),    # x -0.06: up from the shelf, between the art print and the speaker
     (27, 0.02, 1.48),    # x  0.38: between the shelf's end and the monitor, down to the desk, left of the sign
     (43, 0.03, 1.60),    # x  1.02: behind the monitor's right edge, just left of the wall socket, right of the sign
