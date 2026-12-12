@@ -34,6 +34,14 @@ the GUI for bakes; `blender.exe -b <blend> --python <script> -- <args>`):
 Exported UVs run top to bottom (glTF), canvas textures bottom to top, so canvas textures on the screens are flipped with `flipV`.
 `assets-src/bake/` is git-ignored. The feedback form writes to Supabase (`supabase/migrations`, env vars in `.env.example`).
 
+# First-visit build intro (stands in for the cinematic intro)
+
+On the first visit of a session (not on the lite tier) the preloader (`src/components/ui/preloader/Preloader.tsx`) becomes a
+"Hold to enter" gate, and entering plays `src/components/workbench/construct.tsx`: edge lines (found in `edges.worker.ts`)
+spread out from the desk, then the baked surfaces fill in tile by tile, then the page is revealed. Store field `build`
+(`off | preparing | ready | playing | done`) links the two. Material copies and lines exist only during the build; the
+originals go back after. In dev, `?buildAt=1.6` holds the build at that second.
+
 # Cinematic intro (in progress, not on the site)
 
 A pre-rendered Cycles intro (hooded character, home hallway, wood-grain steel door, the room, the chair) that hands off to the live desk.

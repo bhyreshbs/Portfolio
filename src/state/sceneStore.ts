@@ -16,6 +16,7 @@ import type { SkillFlag } from "@/utils/skillsTerminal";
 /** Camera stops on the page, in order. fix.md Phase 5 adds "keyboard" and "play". */
 export type StopId = "desk" | "about" | "skills" | "work" | "feedback" | "contact";
 type Theme = "dark" | "light";
+export type BuildState = "off" | "preparing" | "ready" | "playing" | "done";
 
 interface SceneState {
   /** Section currently in view (set by its ScrollTrigger) */
@@ -31,6 +32,13 @@ interface SceneState {
   progress: number;
   /** The page has been revealed (preloader gone, or none this visit): entrance animations start */
   revealed: boolean;
+  /**
+   * The first-visit build intro (workbench/construct.ts): the room draws itself in lines, then its
+   * surfaces fill in. "off" when it won't play (later visits, the lite tier, a failure),
+   * "preparing" while its edge lines and materials are made, "ready" once the visitor can enter,
+   * "playing" from the moment they do, "done" after.
+   */
+  build: BuildState;
   theme: Theme;
   tier: PerfTier;
   dpr: number;
@@ -58,6 +66,7 @@ export const useScene = create<SceneState>((set) => ({
   ready: false,
   progress: 0,
   revealed: false,
+  build: "off",
   theme: "dark",
   tier: "high",
   dpr: 1.5,

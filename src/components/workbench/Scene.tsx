@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -7,7 +7,9 @@ import { easing } from "maath";
 import type { PerfTier } from "@/utils/lowEnd";
 import { pathProgress, stopIds, type StopId } from "@/utils/scenePath";
 import { cameraJump, markSceneDirty, renderStats, sceneVersion, scrollRef, useScene } from "@/state/sceneStore";
+import { isRepeatVisit } from "@/utils/visited";
 import { BakedDesk, LaptopScreen, MonitorScreen, Polaroid, TabletWithPen } from "./objects";
+import { Construct } from "./construct";
 import { CARD, LAPTOP_SCREEN, MONITOR_SCREEN, TABLET_SCREEN } from "./layout";
 
 /*
@@ -161,6 +163,10 @@ function fitFor(stop: StopId, pose: Pose, aspect: number, edge: number | undefin
 
 // Where the intro move starts, before settling on the desk pose
 const INTRO_FROM: Record<"wide" | "tall", V3> = { wide: [0.75, 1.1, 3.0], tall: [0.92, 2.3, 3.2] };
+// The intro move (s): after the preloader, or the longer one while the room builds itself
+// (construct.tsx), which starts from rest at the gate, so it eases in as well as out
+const INTRO_S = 2.6;
+const BUILD_INTRO_S = 4.2;
 // Travel between stops rises a little in the middle instead of sliding along the desk: up to 10 cm,
 // and less on short moves (a share of the distance), so a close-up to close-up move (About to
 // Skills, ~20 cm) doesn't climb above its target and come back down, which read as two moves
@@ -203,6 +209,8 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
   const pointer = useRef({ x: 0, y: 0 });
   const look = useRef(new THREE.Vector3());
   const started = useRef<number | null>(null);
+  // whether this intro move is the build intro's (BUILD_INTRO_S)
+  const building = useRef(false);
   // scratch vectors, reused every frame
   const scratch = useRef({ pos: new THREE.Vector3(), aim: new THREE.Vector3(), b: new THREE.Vector3() });
   // the running navigation flight: where it started, when and for how long
@@ -292,12 +300,22 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
     // Intro: the camera settles onto the desk from higher and further back. It starts once the
     // scene is drawing (ready) and the page is revealed (preloader gone), so it is never spent
     // behind the preloader.
+    // With the build intro it starts the moment the visitor enters, as the room starts building.
     if (started.current === null) {
-      const { ready, revealed } = useScene.getState();
-      if (ready && revealed) started.current = state.clock.elapsedTime;
+      const { ready, revealed, build } = useScene.getState();
+      if (ready && (revealed || build === "playing")) {
+        started.current = state.clock.elapsedTime;
+        building.current = build === "playing";
+      }
     }
-    const intro =
-      still ? 1 : started.current === null ? 0 : easeOutCubic(clamp01((state.clock.elapsedTime - started.current - introDelay) / 2.6));
+    const introT = started.current === null ? 0 : state.clock.elapsedTime - started.current;
+    const intro = still
+      ? 1
+      : started.current === null
+        ? 0
+        : building.current
+          ? easeInOutCubic(clamp01(introT / BUILD_INTRO_S))
+          : easeOutCubic(clamp01((introT - introDelay) / INTRO_S));
     tmp.pos.lerp(tmp.b.fromArray(INTRO_FROM[shape]), (1 - intro) * clamp01(1 - p));
 
     const cam = camera as THREE.PerspectiveCamera;
@@ -678,7 +696,7 @@ function SceneRenderer({ restAA }: { restAA: boolean }) {
  * The scene is baked (scripts/assets/bake.py): lighting and shadows live in the textures, so there
  * are no lights, no shadow maps and no environment here; materials are unlit. Dark theme only for now.
  */
-function Objects() {
+function Objects({ build }: { build: boolean }) {
   return (
     // One Suspense for every model and texture, so the desk appears whole and ReadyGate runs once
     // everything is in the scene
@@ -689,6 +707,7 @@ function Objects() {
       <TabletWithPen />
       <Polaroid />
       <ReadyGate />
+      <Construct enabled={build} />
     </Suspense>
   );
 }
@@ -703,6 +722,9 @@ export default function WorkbenchScene({
 }) {
   const still = tier === "low";
   const dpr = DPR[tier];
+  // The build intro plays on the first visit of the session, on tiers that animate the camera.
+  // Decided once: the frame-time monitor may lower the tier mid-intro, and that mustn't cut it off.
+  const [build] = useState(() => !still && !isRepeatVisit());
 
   return (
     <Canvas
@@ -730,7 +752,7 @@ export default function WorkbenchScene({
       }}
     >
       <color attach="background" args={["#100e0c"]} />
-      <Objects />
+      <Objects build={build} />
       <Rig introDelay={introDelay} still={still} />
       <Invalidator />
       <LoadProgress />

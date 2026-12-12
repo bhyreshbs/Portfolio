@@ -38,6 +38,8 @@ export default function Workbench() {
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
   const ready = useScene((s) => s.ready);
   const revealed = useScene((s) => s.revealed);
+  // the build intro shows the scene from the moment the visitor enters, before the page is revealed
+  const building = useScene((s) => s.build === "playing");
   // Read once per load: the preloader sets this flag as it exits
   const [visited] = useState(isRepeatVisit);
   const sceneError = useScene((s) => s.sceneError);
@@ -56,7 +58,7 @@ export default function Workbench() {
       <div
         className={cn(
           "absolute inset-0 transition-opacity duration-[1400ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
-          ready && revealed ? "opacity-100" : "opacity-0",
+          ready && (revealed || building) ? "opacity-100" : "opacity-0",
         )}
       >
         {canDraw && !sceneError && (
