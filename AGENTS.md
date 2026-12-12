@@ -18,7 +18,9 @@ Vite 8 (Rolldown), TypeScript 7, oxlint, Zustand 5, GSAP 3.15 with ScrollTrigger
 phones, portrait tablets) puts the heading at the top, the desk's object in the middle and the body on its own card at the bottom
 (`SceneStop` `pinned`; the camera uses the `tall` poses in `Scene.tsx`, framed for the band between heading and card). `short:` (under
 520 px tall: a phone held sideways) drops ledes and uses the compact Work picker. The variants are in `tailwind.config.ts` (restart
-Vite after changing them) and `src/utils/layout.ts` (`isSideBySide()`); scroll snapping and the rack-focus text run on side-by-side only.
+Vite after changing them) and `src/utils/layout.ts` (`isSideBySide()`); the rack-focus text (`src/scroll/shotText.ts`) runs on both layouts, scroll snapping on side-by-side only (phones scroll natively).
+Check motion with a screencast while scrolling (wheel or touch drag), not stills taken after the scroll has settled: text and cards must come in
+and go out with the scroll, never overlap, and never start on a timer after the camera has landed (the laptop terminal fills in as it approaches).
 A phone pose is checked by where the object lands on screen: `lookFor()` style maths (object centre at 42 to 43% of the height).
 
 # The desk is baked in Blender (public/models/v2)

@@ -1,10 +1,9 @@
 import gsap from "gsap";
 import { scrollRef, useScene } from "@/state/sceneStore";
 import { ensureMeasured, pathProgress, travelInto } from "@/utils/scenePath";
-import { isSideBySide } from "@/utils/layout";
 
 /*
- * Section text that behaves like the camera ("rack focus"), on side-by-side layouts.
+ * Section text that behaves like the camera ("rack focus"), on every layout (side by side, and stacked on phones).
  *
  * Each section's panel holds its resting place on screen while the camera flies in and out, so
  * text never drifts through the empty stretch between two sections. Instead it comes into focus
@@ -17,8 +16,8 @@ import { isSideBySide } from "@/utils/layout";
  * defocuses once the camera sets off. The hero has its own exit (CinematicHero) and is left out.
  *
  * A navigation jump (navbar) lands exactly on a stop, where every value here is at rest: the text
- * is simply there, with no effect. Phones (below md) keep plain scrolling; the lite tier (which
- * includes reduced motion) gets the hold and a plain opacity change, without the blur.
+ * is simply there, with no effect. The lite tier (which includes reduced motion) gets the hold and a
+ * plain opacity change, without the blur.
  */
 
 const OUT_SPAN = 0.4; // share of the flight away over which the text defocuses
@@ -48,7 +47,6 @@ export function setupShotText() {
     const vh = window.innerHeight;
     shots.forEach(reset);
     shots = [];
-    if (!isSideBySide()) return;
     const { stops } = useScene.getState();
     document.querySelectorAll<HTMLElement>("[data-stop]").forEach((section) => {
       const stop = section.dataset.stop;

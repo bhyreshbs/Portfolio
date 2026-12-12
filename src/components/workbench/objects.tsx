@@ -111,12 +111,15 @@ const PER_LINE = 0.11;
 const SCROLL_SPAN = 0.6;
 // Redraws of the terminal canvas (and its texture upload) at most this often (fix.md 2.4)
 const REDRAW_INTERVAL = 1 / 30;
+// How far from the Skills stop (in stops) the terminal starts to fill in, as the camera flies toward it
+const APPROACH = 0.6;
 
 /**
  * The laptop's screen: a terminal. At the Skills stop it runs the skills command (flag chosen in
- * the Skills panel): it types the command, then prints the output line by line. On arrival the run
- * follows the scroll through the stop's hold, and also plays on by itself, whichever is further
- * along, so stopping never leaves it half printed. A flag picked in the panel re-runs it on its
+ * the Skills panel): it types the command, then prints the output line by line. It fills in as the
+ * camera flies in (so it follows the scroll, complete as the camera lands), then follows the scroll
+ * through the stop's hold, and also plays on by itself once landed, whichever is further along, so
+ * stopping at the stop never leaves it half printed. A flag picked in the panel re-runs it on its
  * own. Away from the stop it shows its idle session.
  */
 export function LaptopScreen() {
@@ -132,6 +135,8 @@ export function LaptopScreen() {
     start: 0,
     flag: "all" as SkillFlag,
     fromFlag: false,
+    inFlight: false, // the run began while the camera was still flying in: it follows the scroll
+    reached: 0, // the furthest the approach has got (0 to 1), kept when the camera moves on
     typed: -1,
     shown: -1,
     lastDraw: -1,
@@ -147,11 +152,13 @@ export function LaptopScreen() {
 
     // Arriving, or a new flag picked while here: start a fresh run. After a navigation jump,
     // wait for the camera to land first, so the typing and its redraws don't share the flight
-    if (away < 0.15 && (!r.active || r.flag !== flag) && !cameraJump.pending && !cameraJump.active) {
+    if (away < APPROACH && (!r.active || r.flag !== flag) && !cameraJump.pending && !cameraJump.active) {
       const job = runFor(flag);
       r.fromFlag = r.active;
+      r.inFlight = !r.active && away > 0.3;
+      r.reached = 0;
       r.active = true;
-      r.start = t;
+      r.start = -1; // the clock starts when the camera has landed (below)
       r.flag = flag;
       r.command = job.command;
       r.output = job.output;
@@ -166,16 +173,20 @@ export function LaptopScreen() {
       return;
     }
     if (!r.active) return;
+    if (r.start < 0 && away < 0.15) r.start = t;
 
     const { command, output } = r;
     const total = command.length + output.length;
     // Progress in steps (one per character, then one per line): by time, and by scroll
-    const elapsed = t - r.start - TYPE_DELAY;
+    const elapsed = r.start < 0 ? -1 : t - r.start - TYPE_DELAY;
     const typingTime = command.length * PER_CHAR;
     const byTime =
       elapsed < typingTime ? Math.max(0, elapsed / PER_CHAR) : command.length + Math.max(0, (elapsed - typingTime - 0.2) / PER_LINE + 1);
     const byScroll = r.fromFlag ? 0 : Math.min(1, holdProgress("skills") / SCROLL_SPAN) * total;
-    const steps = Math.min(total, Math.floor(Math.max(byTime, byScroll)));
+    // on the way in the run follows the camera: empty at the start of the approach, complete on landing
+    r.reached = Math.max(r.reached, Math.min(1, Math.max(0, (APPROACH - away) / APPROACH)));
+    const byApproach = r.inFlight ? r.reached * total : 0;
+    const steps = Math.min(total, Math.floor(Math.max(byTime, byScroll, byApproach)));
     const typed = Math.min(command.length, steps);
     const shown = Math.max(0, steps - command.length);
     const changed = typed !== r.typed || shown !== r.shown;
