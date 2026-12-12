@@ -30,44 +30,47 @@ import type { EdgeJob } from "./edges.worker";
 const ORIGIN = new THREE.Vector3(0.75, 0.15, 0);
 /** How far the build reaches (m): past the room's farthest corner, ~5.3 m from the desk */
 const REACH = 6;
+/** How far the room reaches from the desk in the camera's view (m): the solid front crosses this
+ *  much in its window, then everything past it (out of view) fills at once */
+const VISIBLE = 2.6;
 /** Surface tiles per metre */
 const TILES = 16;
-/** How far behind the front a tile may arrive (m): spreads the fill into a broken edge, not a clean shell */
-const SCATTER = 0.5;
+/** How far behind the front a tile may arrive (m): a broken edge, still read as one front */
+const SCATTER = 0.2;
 /** How far the hologram runs ahead of the solid surfaces (m) */
-const HOLO = 0.8;
-/** Depth of a newly solid tile's light edge (m) */
-const EDGE = 0.14;
+const HOLO = 0.55;
+/** Depth of a newly solid tile's glint (m) */
+const EDGE = 0.12;
 /** Crease angle (degrees) above which a mesh edge is drawn as a line */
 const CREASE = 28;
 /** Line width in CSS pixels (soft edged, so it reads a little thinner) */
 const LINE_PX = 2.2;
 const LINE_COLOR = "#d6e4f2";
-const EDGE_COLOR = "#e4eef8";
+const EDGE_COLOR = "#8cc4ff";
 const HOLO_COLOR = "#5fa8ff";
 
 // Light sources, in the room's coordinates (metres, desktop y = 0, slat wall face near z = -0.15)
 /** The four light bars on the slat wall (x), and when each switches on (s): the middle pair first */
 const LAMPS = [
-  { x: 0.38, at: 2.7 },
-  { x: 1.02, at: 2.78 },
-  { x: -0.06, at: 2.95 },
-  { x: 1.58, at: 3.03 },
+  { x: 0.38, at: 2.4 },
+  { x: 1.02, at: 2.48 },
+  { x: -0.06, at: 2.65 },
+  { x: 1.58, at: 2.73 },
 ];
 /** The logo sign's centre (x, y) and its halo coming up */
 const LOGO_AT = [0.77, 0.76] as const;
-const LOGO = { start: 3.18, span: 0.5 };
+const LOGO = { start: 2.88, span: 0.5 };
 /** The monitor's light bar, lighting the desk */
-const DESK = { start: 3.32, span: 0.35 };
+const DESK = { start: 3.02, span: 0.35 };
 /** Each screen's power-on, and its pan for the sound */
 const SCREENS: Record<string, { at: number; pan: number }> = {
-  screen_monitor: { at: 3.32, pan: 0 },
-  screen_laptop: { at: 3.45, pan: 0.45 },
-  screen_tablet: { at: 3.56, pan: -0.35 },
+  screen_monitor: { at: 3.02, pan: 0 },
+  screen_laptop: { at: 3.15, pan: 0.45 },
+  screen_tablet: { at: 3.26, pan: -0.35 },
 };
 const SCREEN_BOOT = 0.75;
 /** The rest of the room's light filling in */
-const ROOM = { start: 3.38, span: 0.9 };
+const ROOM = { start: 3.08, span: 0.9 };
 /** The room's light level before the lamps (share of the baked light, on the display's scale) */
 const DARK = 0.26;
 /** A light bar's switch-on: levels at 40 ms steps, then on */
@@ -75,11 +78,11 @@ const FLICKER = [0.75, 0, 0.9, 0.95, 0.12, 1];
 
 // Timeline, in seconds from the visitor entering
 const WIRE = { start: 0.1, span: 2.0 };
-/** The solid front runs from HOLO behind the desk's centre out past the farthest wall */
-const SOLID = { start: 0.7, span: 2.8 };
-const LINES_OUT = { start: 3.0, span: 0.7 };
+/** The solid front runs from HOLO behind the desk's centre out to VISIBLE */
+const SOLID = { start: 0.6, span: 2.0 };
+const LINES_OUT = { start: 2.6, span: 0.5 };
 /** The page's text and navbar start entering (sets `revealed`) */
-const REVEAL_AT = 3.3;
+const REVEAL_AT = 3.0;
 const END = 4.5;
 /** Most the build's clock moves in one frame (s): a stalled frame slows the build rather than skipping part of it */
 const MAX_STEP = 1 / 20;
@@ -149,7 +152,7 @@ const SURFACE_TEST = /* glsl */ `
     buildHolo = past < 0.0 ? 1.0 : 0.0;
     buildHoloEdge = 1.0 - smoothstep(0.0, 0.1, pastHolo);
     // see-through: a hologram drops a fine stipple of its fragments
-    if (buildHolo > 0.5 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < 0.58) discard;
+    if (buildHolo > 0.5 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < 0.3) discard;
     buildEdge = past < 0.0 ? 0.0 : 1.0 - smoothstep(0.0, ${f(EDGE)}, past);
   }
 `;
@@ -162,7 +165,10 @@ const POWER = /* glsl */ `
     max(uBuildLamps.z * exp(-pow((bp.x - ${f(LAMPS[2].x)}) / 0.17, 2.0)), uBuildLamps.w * exp(-pow((bp.x - ${f(LAMPS[3].x)}) / 0.17, 2.0))));
   float logo = uBuildLogo * exp(-(pow((bp.x - ${f(LOGO_AT[0])}) / 0.24, 2.0) + pow((bp.y - ${f(LOGO_AT[1])}) / 0.24, 2.0)));
   float desk = uBuildDesk * exp(-(pow((bp.x - 0.77) / 0.55, 2.0) + pow((bp.z - 0.2) / 0.4, 2.0))) * (1.0 - smoothstep(0.05, 0.4, abs(bp.y)));
-  vec3 lit = real * max(uBuildRoom, max(max(lamps, logo) * wall, desk));
+  // the brightest texels are the lights and what they light: dark until the room (or their own light) comes up
+  float glow = smoothstep(0.3, 0.7, max(real.r, max(real.g, real.b)));
+  float room = uBuildRoom * mix(1.0, smoothstep(${f(DARK)}, 1.0, uBuildRoom), glow);
+  vec3 lit = real * max(room, max(max(lamps, logo) * wall, desk));
 `;
 // A screen powers on: a thin line opens to the full picture with a flash, under fading scanlines
 const BOOT = /* glsl */ `
@@ -184,9 +190,11 @@ ${BOOT}
 ${POWER}
 #endif
     float lum = dot(real, vec3(0.299, 0.587, 0.114));
-    float rows = 0.45 + 0.55 * step(1.5, mod(gl_FragCoord.y + uBuildTime * 40.0, 3.0));
-    vec3 holo = uBuildHolo * ((0.06 + 0.7 * lum) * rows + buildHoloEdge * 0.9);
-    gl_FragColor.rgb = mix(mix(lit, holo, buildHolo), uBuildEdge, buildEdge * 0.4);
+    float rows = 0.55 + 0.45 * step(1.5, mod(gl_FragCoord.y + uBuildTime * 40.0, 3.0));
+    vec3 fn = normalize(cross(dFdx(vBuildPos), dFdy(vBuildPos)));
+    float rim = pow(1.0 - abs(dot(fn, normalize(cameraPosition - vBuildPos))), 3.0);
+    vec3 holo = uBuildHolo * ((0.14 + 0.6 * lum) * rows + rim * 0.55 + buildHoloEdge * 0.8);
+    gl_FragColor.rgb = mix(lit, holo, buildHolo) + uBuildEdge * buildEdge * buildEdge * (0.35 + 0.5 * lum);
   }
 `;
 
@@ -219,7 +227,7 @@ function buildVariant(material: THREE.Material, screen: THREE.IUniform<number> |
 
 /**
  * The edge lines, as screen-space quads (WebGL draws GL lines one pixel wide): drawn where the
- * front has reached, brightest just behind it, gone once the holograms cover them.
+ * front has reached, brightest just behind it, over the holograms, gone once the surfaces are solid.
  */
 function lineMaterial() {
   return new THREE.ShaderMaterial({
@@ -234,6 +242,9 @@ function lineMaterial() {
       void main() {
         vec4 a = viewMatrix * vec4(aStart, 1.0);
         vec4 b = viewMatrix * vec4(aEnd, 1.0);
+        // a few mm towards the camera, so a line wins against the hologram of its own surface
+        a.xyz -= normalize(a.xyz) * 0.004;
+        b.xyz -= normalize(b.xyz) * 0.004;
         vec3 wa = aStart;
         vec3 wb = aEnd;
         // cut the segment at the near plane, so a line running past the camera doesn't flip
@@ -275,10 +286,9 @@ function lineMaterial() {
         float d = distance(vBuildPos, uBuildOrigin);
         if (d > uBuildWire) discard;
         float fresh = 1.0 - smoothstep(0.0, 0.45, uBuildWire - d);
-        float front = uBuildSolid + ${f(HOLO)};
-        float uncovered = smoothstep(front - ${f(SCATTER)}, front, d);
+        float uncovered = smoothstep(uBuildSolid - ${f(SCATTER)}, uBuildSolid + 0.05, d);
         float core = exp(-pow(vSide * 1.7, 2.0));
-        gl_FragColor = vec4(uBuildLine * (0.2 + 0.8 * fresh) * uncovered * uBuildFade * core, 1.0);
+        gl_FragColor = vec4(uBuildLine * (0.3 + 0.7 * fresh) * uncovered * uBuildFade * core, 1.0);
       }`,
     blending: THREE.AdditiveBlending,
     transparent: true,
@@ -359,7 +369,8 @@ function teardown(r: Rig) {
 function pose(t: number, r: Rig) {
   uniforms.uBuildTime.value = t;
   uniforms.uBuildWire.value = REACH * easeInOutSine(phase(t, WIRE));
-  uniforms.uBuildSolid.value = -HOLO + (REACH + SCATTER + HOLO) * easeInOutSine(phase(t, SOLID));
+  const solid = phase(t, SOLID);
+  uniforms.uBuildSolid.value = solid >= 1 ? REACH + SCATTER : -HOLO + (VISIBLE + SCATTER + HOLO) * easeInOutSine(solid);
   uniforms.uBuildFade.value = 1 - phase(t, LINES_OUT);
   uniforms.uBuildLamps.value.set(...(LAMPS.map((l) => flicker(t - l.at)) as [number, number, number, number]));
   const logo = phase(t, LOGO);
