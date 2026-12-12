@@ -166,7 +166,7 @@ const INTRO_FROM: Record<"wide" | "tall", V3> = { wide: [0.75, 1.1, 3.0], tall: 
 // The intro move (s): after the preloader, or the longer one while the room builds itself
 // (construct.tsx), which starts from rest at the gate, so it eases in as well as out
 const INTRO_S = 2.6;
-const BUILD_INTRO_S = 4.2;
+const BUILD_INTRO_S = 4.5;
 // Travel between stops rises a little in the middle instead of sliding along the desk: up to 10 cm,
 // and less on short moves (a share of the distance), so a close-up to close-up move (About to
 // Skills, ~20 cm) doesn't climb above its target and come back down, which read as two moves

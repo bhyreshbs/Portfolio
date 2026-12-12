@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { useScene } from "@/state/sceneStore";
 import { isRepeatVisit } from "@/utils/visited";
 import { cn } from "@/utils/cn";
+import { chargeLevel, chargeStart, chargeStop, setSoundOn, soundOn, subscribeSound, unlockSound } from "@/audio/introSound";
 
 /** Shortest time on screen, so a cached load doesn't flash it */
 const MIN_MS = 600;
@@ -23,6 +24,7 @@ const C = 2 * Math.PI * R;
 
 const noSubscribe = () => () => {};
 const serverValue = () => false;
+const serverSound = () => true;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 type Exit = "build" | "plain";
@@ -36,6 +38,8 @@ type Exit = "build" | "plain";
  * If the build intro can't play (lite tier, reduced motion, a failure) the hold still enters, with
  * the plain fade instead. If the desk fails or is too slow (MAX_MS) the page is revealed without
  * waiting for anyone.
+ * Holding spins up a hum and the build has its own sound (audio/introSound.ts); the gate's "Sound"
+ * toggle turns it all off, remembered for later visits.
  * Later visits in the session show no loading screen: the page waits for the desk (at most
  * REPEAT_MAX_MS) and then reveals it all together, the desk fading in as the text enters.
  */
@@ -52,6 +56,8 @@ export default function Preloader() {
   const [minShown, setMinShown] = useState(false);
   const [exit, setExit] = useState<Exit | null>(null);
   const [done, setDone] = useState(false);
+  const sound = useSyncExternalStore(subscribeSound, soundOn, serverSound);
+  const soundRef = useRef<HTMLButtonElement>(null);
   // start and stop holding, set up while the gate is open (see the hold effect)
   const holdControls = useRef({ start: () => {}, stop: () => {} });
 
@@ -101,6 +107,7 @@ export default function Preloader() {
       ring.last = now;
       ring.value = clamp01(ring.value + (ring.held ? dt / HOLD_MS : -dt / DRAIN_MS));
       draw();
+      chargeLevel(ring.value);
       if (ring.value >= 1) {
         ring.raf = 0;
         setExit(useScene.getState().build === "ready" ? "build" : "plain");
@@ -109,6 +116,9 @@ export default function Preloader() {
       ring.raf = ring.held || ring.value > 0 ? requestAnimationFrame(tick) : 0;
     };
     const start = () => {
+      // inside the press: the browser allows sound from here on
+      unlockSound();
+      chargeStart();
       ring.held = true;
       if (!ring.raf) {
         ring.last = performance.now();
@@ -116,11 +126,13 @@ export default function Preloader() {
       }
     };
     const stop = () => {
+      if (ring.held && ring.value < 1) chargeStop();
       ring.held = false;
     };
     holdControls.current = { start, stop };
     const isHoldKey = (e: KeyboardEvent) => e.key === " " || e.key === "Enter";
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target === soundRef.current && isHoldKey(e)) return; // the sound toggle has focus: let it click
       if (isHoldKey(e)) {
         // the page underneath would scroll on Space
         e.preventDefault();
@@ -131,7 +143,7 @@ export default function Preloader() {
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (!isHoldKey(e)) return;
+      if (!isHoldKey(e) || e.target === soundRef.current) return;
       // a focused ring button would take Space's keyup as a click
       e.preventDefault();
       e.stopPropagation();
@@ -173,6 +185,7 @@ export default function Preloader() {
         0.1,
       );
     } else {
+      chargeStop();
       // the page's entrance starts as the loading screen begins to fade
       tl.call(() => useScene.getState().set({ revealed: true }), undefined, 0.05).to(
         containerRef.current,
@@ -259,6 +272,20 @@ export default function Preloader() {
           <span className={cn("text-white/35 transition-opacity duration-500", canEnter ? "opacity-100" : "opacity-0")}>
             {build === "ready" ? "Press and hold, or hold Space. Esc skips the intro." : "Press and hold, or hold Space."}
           </span>
+          <button
+            ref={soundRef}
+            type="button"
+            aria-pressed={sound}
+            // not part of the hold
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setSoundOn(!sound)}
+            className={cn(
+              "mt-3 text-white/35 transition-[color,opacity] duration-500 hover:text-white/70 focus-visible:text-white/70 outline-none",
+              canEnter ? "opacity-100" : "pointer-events-none opacity-0",
+            )}
+          >
+            {sound ? "Sound on" : "Sound off"}
+          </button>
         </div>
       </div>
     </div>

@@ -42,6 +42,14 @@ spread out from the desk, then the baked surfaces fill in tile by tile, then the
 (`off | preparing | ready | playing | done`) links the two. Material copies and lines exist only during the build; the
 originals go back after. In dev, `?buildAt=1.6` holds the build at that second.
 
+The build has three looks, all shaders on those copies (no Blender): fat screen-space edge lines (instanced quads,
+deduplicated on a 6 mm grid in the worker), a see-through blue hologram stage (stipple, scanlines, bright tile edges) just
+ahead of the solid front, and a power-on (the room starts dark, the LED bars flicker on, then the logo, the desk lamp, the
+screens boot like a CRT, then the room light rises). Bar, logo and screen positions and times are constants at the top of
+`construct.tsx`; the screen meshes are found by name (`screen_monitor`, `screen_laptop`, `screen_tablet` in `objects.tsx`).
+Sound is synthesised with the Web Audio API in `src/audio/introSound.ts` (no audio files): a hum while holding, then cues
+fired on the build clock. The gate's "Sound on / off" toggle is stored in localStorage `intro-sound`.
+
 # Cinematic intro (in progress, not on the site)
 
 A pre-rendered Cycles intro (hooded character, home hallway, wood-grain steel door, the room, the chair) that hands off to the live desk.

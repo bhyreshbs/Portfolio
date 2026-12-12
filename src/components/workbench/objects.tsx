@@ -74,7 +74,7 @@ export function MonitorScreen() {
 
   if (!geometry) return null;
   return (
-    <mesh geometry={geometry} material={picture.material} />
+    <mesh name="screen_monitor" geometry={geometry} material={picture.material} />
   );
 }
 
@@ -192,7 +192,7 @@ export function LaptopScreen() {
 
   if (!geometry) return null;
   return (
-    <mesh geometry={geometry}>
+    <mesh name="screen_laptop" geometry={geometry}>
       <meshBasicMaterial map={screen.texture} toneMapped={false} />
     </mesh>
   );
@@ -359,7 +359,7 @@ export function TabletWithPen() {
   return (
     <>
       {geometry && (
-        <mesh geometry={geometry}>
+        <mesh name="screen_tablet" geometry={geometry}>
           <meshBasicMaterial map={hand.texture} color="#b9b9b9" toneMapped={false} />
         </mesh>
       )}
