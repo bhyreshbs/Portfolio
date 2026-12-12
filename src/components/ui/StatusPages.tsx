@@ -69,6 +69,7 @@ export function SmallScreenGate() {
     <div className="small-screen-gate fixed inset-0 z-[300] overflow-y-auto">
       <StatusPage
         label="Coming soon"
+        headingLevel={2}
         title="Made for bigger screens, for now"
         text="The phone and portrait layouts are under development. Open the site on a laptop or desktop, or turn your tablet sideways."
         command="open ./portfolio --screen small"

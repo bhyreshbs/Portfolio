@@ -1,0 +1,32 @@
+# Bhyresh BS
+
+> Bhyresh BS is an AI and machine learning engineer and B.Tech student at RV University in Bengaluru, India. Bhyresh BS builds machine learning systems and the software around them: computer vision, LLM agents, on-device AI and local-first tools. This site, https://bhyresh.me, is the portfolio of Bhyresh BS: a 3D desk with projects, skills, resume and contact.
+
+Not to be confused with other people named Bhyresh. This Bhyresh BS is on GitHub as bhyreshbs, on X as @bhyreshbs, and on LinkedIn at https://www.linkedin.com/in/bhyresh-bs-1a1000380/.
+
+## Profile
+
+- Name: Bhyresh BS (also written Bhyresh B S)
+- Role: AI and machine learning engineer
+- Education: B.Tech, RV University, Bengaluru (2024 to 2028, expected), focus on artificial intelligence and machine learning
+- Location: Bengaluru, Karnataka, India
+- Focus: machine learning, deep learning, computer vision, natural language processing, large language model applications, AI agents, on-device AI
+- Languages and tools: Python, Java, C, C++, JavaScript, TypeScript, TensorFlow, scikit-learn, Pandas, NumPy, React, Next.js, FastAPI, Spring Boot, Jetpack Compose, AWS, Docker, Firebase, PostgreSQL, MySQL, Supabase, MongoDB
+
+## Projects
+
+- [Lumen](https://github.com/bhyreshbs/LUMEN-LUMinance-Enhancement-Network): low-light image restoration. Retinexformer with quality-guided refinements that step in only where a residual problem is detected; 25.15 dB PSNR on LOL-v1. Computer vision.
+- [COMS, Cloud Orchestrator and Management System](https://github.com/bhyreshbs/COMS---Cloud-Orchestrator-and-Management-System): plain-English cloud provisioning. An LLM (Groq Llama 3.1, Gemini fallback) parses the request, policy checks and approvals gate it, and every AWS action is logged. Live demo: https://coas.onrender.com
+- [Nivra](https://github.com/bhyreshbs/Nivra): a local-first browser extension that turns any PDF dark, inverted or high-contrast in real time without uploading or changing the file. On Microsoft Edge Add-ons and Firefox Add-ons.
+- [Noti-Files](https://github.com/bhyreshbs/Noti-Files): a Windows tray app (.NET) that tells you when a file is saved, renamed, moved or downloaded, with one click to open it. Local and offline.
+- [PDF-Flux](https://github.com/bhyreshbs/PDF-Flux): a privacy-first PDF colour inverter on Apache PDFBox with four inversion modes, page ranges, batch uploads and a live before/after preview.
+- AshaSaathi: an offline-first Android assistant for rural health workers, with on-device Whisper.cpp speech-to-text, a TinyLlama language model and a TensorFlow Lite risk model (from the resume).
+
+## Links
+
+- [Portfolio](https://bhyresh.me/)
+- [Resume (PDF)](https://bhyresh.me/Resume.pdf)
+- [GitHub](https://github.com/bhyreshbs)
+- [LinkedIn](https://www.linkedin.com/in/bhyresh-bs-1a1000380/)
+- [X](https://x.com/bhyreshbs)
+- Email: bhyreshbs926@gmail.com

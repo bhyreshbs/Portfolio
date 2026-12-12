@@ -26,6 +26,9 @@ writeFileSync(
   template
     .replace('<div id="root"', '<div id="root" data-page="404"')
     .replace(/<title>[^<]*<\/title>/, "<title>Not found | Bhyresh BS</title>")
+    // a missing page is not the home page: keep it out of the index and drop its canonical
+    .replace(/<meta name="robots" content="[^"]*" \/>/, '<meta name="robots" content="noindex" />')
+    .replace(/\s*<link rel="canonical" href="[^"]*" \/>/, "")
     .replace("<!--app-html-->", notFoundHtml),
 );
 rmSync(ssrDir, { recursive: true, force: true });
