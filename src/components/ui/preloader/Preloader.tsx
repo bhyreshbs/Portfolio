@@ -38,7 +38,7 @@ type Exit = "build" | "plain";
  * If the build intro can't play (lite tier, reduced motion, a failure) the hold still enters, with
  * the plain fade instead. If the desk fails or is too slow (MAX_MS) the page is revealed without
  * waiting for anyone.
- * Holding spins up a hum and the build has its own sound (audio/introSound.ts); the gate's "Sound"
+ * Holding fills out a soft swell and the build has its own sound (audio/introSound.ts); the gate's "Sound"
  * toggle turns it all off, remembered for later visits.
  * Later visits in the session show no loading screen: the page waits for the desk (at most
  * REPEAT_MAX_MS) and then reveals it all together, the desk fading in as the text enters.

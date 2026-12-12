@@ -47,7 +47,7 @@ deduplicated on a 6 mm grid in the worker), a see-through blue hologram stage (s
 ahead of the solid front, and a power-on (the room starts dark, the LED bars flicker on, then the logo, the desk lamp, the
 screens boot like a CRT, then the room light rises). Bar, logo and screen positions and times are constants at the top of
 `construct.tsx`; the screen meshes are found by name (`screen_monitor`, `screen_laptop`, `screen_tablet` in `objects.tsx`).
-Sound is synthesised with the Web Audio API in `src/audio/introSound.ts` (no audio files): a hum while holding, then cues
+Sound is synthesised with the Web Audio API in `src/audio/introSound.ts` (no audio files): a soft chord swell while holding, then cues
 fired on the build clock. The gate's "Sound on / off" toggle is stored in localStorage `intro-sound`.
 
 # Cinematic intro (in progress, not on the site)

@@ -2,7 +2,7 @@
  * Sound for the first-visit build intro, made in the browser with the Web Audio API: no sound files to
  * download, and nothing plays until the visitor presses (browsers only allow sound after a gesture).
  *
- *   charge*   a low hum that spins up while the ring is held (Preloader)
+ *   charge*   a soft swell that fills out while the ring is held (Preloader)
  *   enter     a deep hit when the ring fills, then the build's bed: an airy sweep as the lines
  *             spread, digital ticks as tiles land, a low drone under it all
  *   lamp      a relay clack and a short buzz as each light bar flickers on (construct.tsx)
@@ -18,7 +18,7 @@ const PREF_KEY = "intro-sound";
 
 type Graph = { ctx: AudioContext; master: GainNode; verb: GainNode; noise: AudioBuffer };
 let graph: Graph | null = null;
-/** Nodes that keep sounding until stopped: the charge hum and the lamps' buzz */
+/** Nodes that keep sounding until stopped: the charge swell and the lamps' buzz */
 let charge: { gain: GainNode; stop: () => void; set: (p: number) => void } | null = null;
 let hums: GainNode[] = [];
 /** Everything the build scheduled, so a skip can silence it */
@@ -128,48 +128,72 @@ function pluck(gain: GainNode, t: number, peak: number, attack: number, decay: n
 
 // ───────────────────────────── the gate ─────────────────────────────
 
-/** The hold has started: a hum that `chargeLevel` spins up. */
+/**
+ * The hold has started: a soft swell in A (the key of the resolve chord) that `chargeLevel` fills
+ * out. Steady pitch and no tremolo or buzz, so it builds anticipation without tension: as the
+ * ring fills, higher chord tones fade in, the filter opens and a little air rises over it.
+ */
 export function chargeStart() {
   const g = graph;
   if (!g || charge) return;
   const t = g.ctx.currentTime;
-  const gain = bus(g, 0.25, 0, false);
+  const gain = bus(g, 0.45, 0, false);
   const lp = g.ctx.createBiquadFilter();
   lp.type = "lowpass";
-  lp.frequency.value = 300;
-  lp.Q.value = 6;
+  lp.frequency.value = 700;
+  lp.Q.value = 0.5;
   lp.connect(gain);
-  const a = tone(g, "sawtooth", 55);
-  const b = tone(g, "sine", 110);
-  b.detune.value = 7;
+
+  const sources: AudioScheduledSourceNode[] = [];
+  // the chord: each tone is two sines a few cents apart, a slow shimmer rather than a beat
+  const voice = (freq: number, level: number) => {
+    const vg = g.ctx.createGain();
+    vg.gain.value = level;
+    vg.connect(lp);
+    for (const cents of [-4, 4]) {
+      const o = tone(g, "sine", freq);
+      o.detune.value = cents;
+      o.connect(vg);
+      sources.push(o);
+    }
+    return vg;
+  };
+  voice(55, 0.35); // A1, weight
+  voice(110, 0.5); // A2
+  voice(164.81, 0.32); // E3
+  // fade in as the ring fills
+  const upper = [voice(220, 0), voice(329.63, 0), voice(440, 0), voice(554.37, 0)];
+  const upperPeak = [0.28, 0.2, 0.14, 0.08];
+  const upperFrom = [0.1, 0.3, 0.5, 0.7];
+
+  // air: soft high noise that rises in pitch and level
   const n = noiseSource(g);
+  const bp = g.ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.value = 2500;
+  bp.Q.value = 0.8;
   const ng = g.ctx.createGain();
-  ng.gain.value = 0.08;
-  // a wobble that quickens as the ring fills
-  const lfo = tone(g, "sine", 5);
-  const lfoDepth = g.ctx.createGain();
-  lfoDepth.gain.value = 0.25;
-  const wob = g.ctx.createGain();
-  wob.gain.value = 0.75;
-  lfo.connect(lfoDepth).connect(wob.gain);
-  a.connect(wob);
-  b.connect(wob);
-  n.connect(ng).connect(wob);
-  wob.connect(lp);
-  [a, b, n, lfo].forEach((s) => s.start(t));
-  gain.gain.setTargetAtTime(0.1, t, 0.05);
+  ng.gain.value = 0;
+  n.connect(bp).connect(ng).connect(gain);
+  sources.push(n);
+
+  sources.forEach((src) => src.start(t));
+  gain.gain.setTargetAtTime(0.09, t, 0.12);
   charge = {
     gain,
     set: (p) => {
       const now = g.ctx.currentTime;
       const k = p * p;
-      a.frequency.setTargetAtTime(55 + 55 * p, now, 0.03);
-      b.frequency.setTargetAtTime(110 + 110 * p, now, 0.03);
-      lp.frequency.setTargetAtTime(300 + 3200 * k, now, 0.03);
-      lfo.frequency.setTargetAtTime(5 + 14 * p, now, 0.05);
-      gain.gain.setTargetAtTime(0.1 + 0.22 * p, now, 0.04);
+      lp.frequency.setTargetAtTime(700 + 3300 * k, now, 0.08);
+      upper.forEach((vg, i) => {
+        const u = Math.min(1, Math.max(0, (p - upperFrom[i]) / 0.25));
+        vg.gain.setTargetAtTime(upperPeak[i] * u, now, 0.08);
+      });
+      bp.frequency.setTargetAtTime(2500 + 4500 * k, now, 0.08);
+      ng.gain.setTargetAtTime(0.05 * k, now, 0.08);
+      gain.gain.setTargetAtTime(0.09 + 0.1 * p, now, 0.08);
     },
-    stop: () => [a, b, n, lfo].forEach((s) => s.stop(g.ctx.currentTime + 0.6)),
+    stop: () => sources.forEach((src) => src.stop(g.ctx.currentTime + 0.8)),
   };
 }
 
@@ -177,11 +201,11 @@ export function chargeLevel(p: number) {
   charge?.set(p);
 }
 
-/** The hold ended without entering: the hum winds down. */
+/** The hold ended without entering: the swell fades away. */
 export function chargeStop() {
   const g = graph;
   if (!g || !charge) return;
-  charge.gain.gain.setTargetAtTime(0, g.ctx.currentTime, 0.1);
+  charge.gain.gain.setTargetAtTime(0, g.ctx.currentTime, 0.15);
   charge.stop();
   charge = null;
 }
