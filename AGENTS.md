@@ -35,8 +35,10 @@ in `Scene.tsx`. Only the three screens, the stylus and the polaroid card are sep
 Two themes: night (`public/models/v2`) and daylight (`public/models/v2/light`, same geometry, other atlases; only the visitor's set is downloaded, `models.tsx`). The first-visit build intro plays in the dark theme only.
 By day each section panel sits on a paper card (`globals.css`, faded with the text through `--focus` from `shotText.ts`) rather than a fade over the room, so the room keeps its colours.
 Switching theme sweeps the other set in (`themeSweep.tsx`, store fields `modelTheme` and `themeSweep`): it loads beside the current one, both draw with dithered discard
-against a world-space front that leaves the window (night to day) or runs back to it (day to night), and the page colours cross-fade as it starts
-(`applyTheme` in `sceneStore.ts`). Reduced motion, or a desk not yet loaded, changes at once. The two sets are separate bakes (different meshes), so never blend their atlases on one mesh.
+against a world-space front that leaves the window and crosses the room (both directions), and the section panels dip out and come back in the new theme,
+whose classes change while they are hidden, with colour transitions held off (`applyTheme` in `sceneStore.ts`). Kept smooth by: the other set downloading
+when the pointer reaches the theme button and its atlases uploading at idle (`themeHooks`, `Prefetch`), the sweep shaders compiled at idle after load (`warmUp`),
+and the full-screen scrim staying on its own layer (`will-change` in `globals.css`). Measure with long-animation-frame entries, and a trace for GPU raster. Reduced motion, or a desk not yet loaded, changes at once. The two sets are separate bakes (different meshes), so never blend their atlases on one mesh.
 
 Rebuild after changing `assets-src/blender/workbench/workbench.blend` (Blender 5.3 portable, run headless with `-b`, never inside
 the GUI for bakes; `blender.exe -b <blend> --python <script> -- <args>`):

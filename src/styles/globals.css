@@ -207,12 +207,11 @@ html[data-tier="lite"] :is(.backdrop-blur-md, .backdrop-blur-xl, .backdrop-blur-
  * Same breakpoint as the side: variant in tailwind.config.ts.
  */
 @media (min-width: 768px) and (min-aspect-ratio: 85/100) {
-  /* the card exists in both themes (hidden by night), so a theme change can fade it rather than pop it */
-  [data-panel] {
+  .light [data-panel] {
     position: relative;
     isolation: isolate;
   }
-  [data-panel]::before {
+  .light [data-panel]::before {
     content: "";
     position: absolute;
     inset: -2rem -2.25rem;
@@ -221,20 +220,24 @@ html[data-tier="lite"] :is(.backdrop-blur-md, .backdrop-blur-xl, .backdrop-blur-
     border: 1px solid rgb(var(--fg) / 0.08);
     background: rgb(var(--surface));
     box-shadow: 0 28px 60px -34px rgb(31 27 22 / 0.45);
-    opacity: 0;
-    pointer-events: none;
-  }
-  .light [data-panel]::before {
     opacity: var(--focus, 1);
+    pointer-events: none;
   }
 }
 
 /*
- * Theme change (applyTheme in state/sceneStore.ts adds .theme-fading for --theme-fade): the panels dip out, change ink
- * and card while hidden, and come back, so their text never passes through a colour that matches what is behind it.
+ * Theme change (applyTheme in state/sceneStore.ts adds .theme-fading for --theme-fade): the panels dip out, the theme
+ * classes change at the middle while they are hidden (no colour transitions: those would restyle the whole page every
+ * frame), and they come back in the new ink and card. filter, not opacity: the scroll already drives their opacity.
  */
+/* the full-screen scrim (Workbench) fades on a theme change: kept on its own layer, so its first fade does not
+   raster it over again (a 100 ms frame) */
+[data-theme-scrim] {
+  will-change: opacity;
+}
 .theme-fading [data-panel] {
   animation: theme-ink var(--theme-fade) cubic-bezier(0.4, 0, 0.2, 1) both;
+  will-change: filter;
 }
 @keyframes theme-ink {
   0%,

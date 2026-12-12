@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Moon, Sun } from "lucide-react";
-import { LIGHT_THEME_READY, useScene } from "@/state/sceneStore";
+import { LIGHT_THEME_READY, themeHooks, useScene } from "@/state/sceneStore";
 
 const noSubscribe = () => () => {};
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -35,6 +35,8 @@ export default function ThemeToggle({ onToggle }: { onToggle: () => void }) {
       aria-busy={busy || undefined}
       title={!LIGHT_THEME_READY ? "Light theme, coming soon" : undefined}
       onClick={busy ? undefined : onToggle}
+      onPointerEnter={() => themeHooks.preload?.()}
+      onFocus={() => themeHooks.preload?.()}
       className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-[10px] text-ink-2 transition-colors duration-200 hover:bg-ink/[0.06] hover:text-ink"
     >
       {mounted && (

@@ -60,7 +60,8 @@ export function useBaked(url: string) {
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         material.toneMapped = false; // baked colours are already final
         const map = (material as THREE.MeshBasicMaterial).map;
-        if (map) {
+        // once per texture: the clones share it, and needsUpdate would upload the atlas again on every clone
+        if (map && map.anisotropy !== 8) {
           map.anisotropy = 8; // seen at a slant on the desk (three clamps to what the GPU supports)
           map.needsUpdate = true;
         }

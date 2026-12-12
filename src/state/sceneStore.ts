@@ -169,44 +169,51 @@ export function setTheme(theme: Theme) {
   }, 12000);
 }
 
+/** Set by the theme sweep (themeSweep.tsx): start downloading the other theme's models, a switch being likely. */
+export const themeHooks: { preload: null | (() => void) } = { preload: null };
+
 /**
- * Puts the theme on the page: the class on <html>, the saved choice, the store. With `fade` (ms) the page's
- * colours cross-fade (the theme sweep calls it as the daylight starts across the room); without, they change
- * at once, transitions held off (like next-themes' disableTransitionOnChange).
+ * Puts the theme on the page: the class on <html>, the saved choice, the store. With `fade` (ms) the section
+ * panels dip out and back over that time and the theme changes at the middle, while they are hidden (the theme
+ * sweep calls it as the new light starts across the room); without, it changes at once. Either way the change
+ * itself holds transitions off (like next-themes' disableTransitionOnChange).
  */
 export function applyTheme(theme: Theme, fade: number) {
   const root = document.documentElement;
-  const hold = document.createElement("style");
-  const props = ["color", "background-color", "border-color", "fill", "stroke", "box-shadow", "outline-color"];
-  // the panels change at the middle of the fade, while hidden (.theme-fading in globals.css); the scrim behind them fades through
-  const mid = `transition-duration:${Math.round(fade * 0.12)}ms!important;transition-delay:${Math.round(fade * 0.44)}ms!important`;
-  hold.textContent = fade
-    ? `*,*::before,*::after{transition-property:${props.join(",")}!important;transition-duration:${fade}ms!important;transition-timing-function:cubic-bezier(.4,0,.2,1)!important;transition-delay:0s!important}` +
-      `[data-panel],[data-panel] *{${mid}}[data-panel]::before{transition-property:${props.join(",")},opacity!important;${mid}}` +
-      `[data-theme-scrim]{transition-property:opacity!important}`
-    : "*,*::before,*::after{transition:none!important}";
-  document.head.appendChild(hold);
-  if (fade) {
-    root.style.setProperty("--theme-fade", `${fade}ms`);
-    root.classList.add("theme-fading");
-  }
-  root.classList.remove("dark", "light");
-  root.classList.add(theme);
-  root.style.colorScheme = theme;
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch {
-    // storage blocked: the choice lasts for this page view
-  }
-  useScene.setState({ theme });
-  void getComputedStyle(root).opacity; // flush styles under the hold
-  if (fade)
-    window.setTimeout(() => {
-      hold.remove();
-      root.classList.remove("theme-fading");
-      root.style.removeProperty("--theme-fade");
-    }, fade + 50);
-  else requestAnimationFrame(() => hold.remove());
+  const swap = () => {
+    // all at once, no transitions (the panels are hidden at this moment); only the scrim behind them fades
+    const hold = document.createElement("style");
+    hold.textContent = "*,*::before,*::after{transition:none!important}";
+    document.head.appendChild(hold);
+    root.classList.remove("dark", "light");
+    root.classList.add(theme);
+    root.style.colorScheme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // storage blocked: the choice lasts for this page view
+    }
+    useScene.setState({ theme });
+    void getComputedStyle(root).opacity; // flush styles under the hold
+    requestAnimationFrame(() => hold.remove());
+  };
+  if (!fade) return swap();
+  // the dark scrim behind the left panel (Workbench) leaves with the daylight from the start, and returns with the night
+  // from the middle, as the night ink comes back over it
+  const scrim = document.createElement("style");
+  scrim.textContent =
+    theme === "light"
+      ? `[data-theme-scrim]{transition:opacity ${Math.round(fade * 0.6)}ms cubic-bezier(.4,0,.2,1)!important;opacity:0!important}`
+      : `[data-theme-scrim]{transition:opacity ${Math.round(fade / 2)}ms cubic-bezier(.4,0,.2,1)!important}`;
+  document.head.appendChild(scrim);
+  root.style.setProperty("--theme-fade", `${fade}ms`);
+  root.classList.add("theme-fading"); // the panels dip out and back in (globals.css)
+  window.setTimeout(swap, fade / 2);
+  window.setTimeout(() => {
+    scrim.remove();
+    root.classList.remove("theme-fading");
+    root.style.removeProperty("--theme-fade");
+  }, fade + 50);
 }
 
 if (typeof document !== "undefined") {
