@@ -11,6 +11,7 @@ import { isRepeatVisit } from "@/utils/visited";
 import { BakedDesk, LaptopScreen, MonitorScreen, Polaroid, TabletWithPen } from "./objects";
 import { Construct } from "./construct";
 import { CARD, LAPTOP_SCREEN, MONITOR_SCREEN, TABLET_SCREEN } from "./layout";
+import { isSideBySide } from "@/utils/layout";
 
 /*
  * React Three Fiber 9.8 (its latest stable) still builds `state.clock` from THREE.Clock, which
@@ -50,19 +51,23 @@ const POSES: Record<StopId, { wide: Pose; tall: Pose; parallax: number }> = {
   skills: {
     // square-on to the laptop screen
     wide: { fov: 30, pos: [1.006, 0.348, 0.499], look: [1.25, 0.282, -0.213] },
-    tall: { fov: 50, pos: [1.05, 0.34, 0.36], look: [1.37, 0.33, -0.19] },
+    // square-on to the screen from 0.83 m, which fills about 80% of a phone's width
+    tall: { fov: 50, pos: [0.971, 0.354, 0.571], look: [1.331, 0.282, -0.174] },
     parallax: 0.4,
   },
   work: {
     // facing the monitor, the way in to the projects
     wide: { fov: 30, pos: [0.686, 0.341, 1.205], look: [0.57, 0.341, -0.106] },
-    tall: { fov: 50, pos: [0.72, 0.4, 1.0], look: [0.8, 0.52, -0.1] },
+    // level, square-on and far enough back for the whole monitor, centred at 42% of the screen height
+    // (between the heading and the body card of the stacked layout)
+    tall: { fov: 50, pos: [0.77, 0.27, 1.5], look: [0.77, 0.222, -0.094] },
     parallax: 0.5,
   },
   feedback: {
     // over the tablet, looking down at its page so the writing reads
     wide: { fov: 30, pos: [0.47, 0.5, 0.62], look: [0.3, 0.0, 0.09] },
-    tall: { fov: 50, pos: [0.5, 0.66, 0.58], look: [0.3, 0.0, -0.05] },
+    // tablet centred at 43% of the screen height, clear of the form card below
+    tall: { fov: 50, pos: [0.5, 0.66, 0.58], look: [0.388, -0.023, 0.134] },
     parallax: 0.3,
   },
   contact: {
@@ -226,7 +231,7 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
     // Side-by-side layouts only (md and up): there the panel sits beside the object
     const measure = () => {
       const out: Partial<Record<StopId, number>> = {};
-      if (window.innerWidth >= 768) {
+      if (isSideBySide()) {
         document.querySelectorAll<HTMLElement>("[data-stop]").forEach((section) => {
           const panel = section.querySelector<HTMLElement>("[data-panel]");
           if (!panel) return;
@@ -275,7 +280,7 @@ function Rig({ introDelay, still }: { introDelay: number; still: boolean }) {
       return;
     }
     const tmp = scratch.current;
-    const shape = size.width / size.height < 0.85 ? "tall" : "wide";
+    const shape = size.width / size.height < 0.85 ? "tall" : "wide"; // = isSideBySide() without the width test
 
     // Where on the path: stop i, and f of the way to stop i + 1
     const ids = stopIds();

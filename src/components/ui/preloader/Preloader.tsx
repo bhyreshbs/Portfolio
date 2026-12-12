@@ -270,7 +270,11 @@ export default function Preloader() {
             {canEnter || exit ? "Hold to enter" : `Loading the desk ${Math.round(progress)}%`}
           </span>
           <span className={cn("text-white/35 transition-opacity duration-500", canEnter ? "opacity-100" : "opacity-0")}>
-            {build === "ready" ? "Press and hold, or hold Space. Esc skips the intro." : "Press and hold, or hold Space."}
+            {/* keys only exist on a keyboard: touch screens get their own wording (and a Skip button below) */}
+            <span className="[@media(pointer:coarse)]:hidden">
+              {build === "ready" ? "Press and hold, or hold Space. Esc skips the intro." : "Press and hold, or hold Space."}
+            </span>
+            <span className="hidden [@media(pointer:coarse)]:inline">Touch and hold the ring</span>
           </span>
           <button
             ref={soundRef}
@@ -286,6 +290,20 @@ export default function Preloader() {
           >
             {sound ? "Sound on" : "Sound off"}
           </button>
+          {build === "ready" && (
+            <button
+              type="button"
+              // not part of the hold; touch screens have no Esc key
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setExit("plain")}
+              className={cn(
+                "hidden text-white/35 transition-[color,opacity] duration-500 hover:text-white/70 focus-visible:text-white/70 outline-none [@media(pointer:coarse)]:block",
+                canEnter ? "opacity-100" : "pointer-events-none opacity-0",
+              )}
+            >
+              Skip intro
+            </button>
+          )}
         </div>
       </div>
     </div>

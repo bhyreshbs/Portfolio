@@ -43,13 +43,11 @@ export default function Workbench() {
   // Read once per load: the preloader sets this flag as it exits
   const [visited] = useState(isRepeatVisit);
   const sceneError = useScene((s) => s.sceneError);
-  // phones and upright tablets get the "coming soon" page instead (SmallScreenGate): no desk to load
-  const smallScreen = mounted && window.matchMedia("(max-width: 767.98px), (max-aspect-ratio: 85/100)").matches;
-  const canDraw = mounted && !smallScreen && hasWebGL();
+  const canDraw = mounted && hasWebGL();
 
   useEffect(() => {
-    if (mounted && !smallScreen && !hasWebGL()) useScene.getState().set({ sceneError: "webgl" });
-  }, [mounted, smallScreen]);
+    if (mounted && !hasWebGL()) useScene.getState().set({ sceneError: "webgl" });
+  }, [mounted]);
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 bg-canvas">
@@ -77,7 +75,7 @@ export default function Workbench() {
         )}
       </div>
       {/* Keeps panel text readable over the scene: left on wide screens, top on phones */}
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(var(--bg)/0.8)_0%,rgb(var(--bg)/0.55)_28%,rgb(var(--bg)/0.16)_40%,transparent_48%)] max-md:bg-[linear-gradient(180deg,rgb(var(--bg)/0.9)_0%,rgb(var(--bg)/0.6)_40%,transparent_60%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(var(--bg)/0.8)_0%,rgb(var(--bg)/0.55)_28%,rgb(var(--bg)/0.16)_40%,transparent_48%)] stack:bg-[linear-gradient(180deg,rgb(var(--bg)/0.94)_0%,rgb(var(--bg)/0.82)_30%,rgb(var(--bg)/0.45)_50%,transparent_68%)]" />
     </div>
   );
 }

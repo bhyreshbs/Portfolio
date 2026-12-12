@@ -3,13 +3,15 @@ import type { StopId } from "@/utils/scenePath";
 
 /**
  * One camera stop on the page: the camera rests on this stop's object while its panel
- * sits beside it (left on desktop, above on phones, where the camera poses leave space).
- * The panel holds the whole section, so nothing covers the scene. A panel taller than the
- * screen simply scrolls past the object while the camera holds.
+ * sits beside it (side by side, from 768 px wide) or stacked over it (phones and upright tablets: the
+ * heading above the object, the body on its own card below it, see utils/layout). A panel taller than
+ * the screen simply scrolls past the object while the camera holds.
  *
  * `hold` adds a screen of scrolling while the camera rests, for an in-place moment on the
- * object (e.g. the polaroid turning over). The panel stays pinned meanwhile; on phones the
- * heading stays pinned over the object and the panel body follows after the moment.
+ * object (e.g. the polaroid turning over). The panel stays pinned meanwhile; stacked, the heading
+ * sits at the top and the body at the bottom of the screen, the object between them. `stackHold`
+ * (default: as `hold`) turns that off on stacked layouts for a body too tall to share the screen
+ * with the object: there the section scrolls like any other.
  *
  * On side-by-side layouts the panel holds still and comes into and out of focus with the camera
  * (scroll/shotText), so the space between sections is never seen as empty page. `tail` gives a
@@ -22,9 +24,11 @@ export default function SceneStop({
   label,
   title,
   lede,
+  stackLede = true,
   aside,
   wide = false,
   hold = false,
+  stackHold,
   holdScreens = 1,
   tail = false,
   tuck = false,
@@ -37,11 +41,15 @@ export default function SceneStop({
   label: string;
   title: string;
   lede: string;
+  /** Show the lede on stacked layouts (default), or leave room for the object */
+  stackLede?: boolean;
   /** Small line under the lede, e.g. a hint about the moment on the object */
   aside?: React.ReactNode;
   /** Wider panel for list-heavy sections */
   wide?: boolean;
   hold?: boolean;
+  /** Pin the section to one screen on stacked layouts (heading above, body below, the object between); default: as `hold` */
+  stackHold?: boolean;
   /** Screens of scrolling the hold lasts (side-by-side layouts), for a moment in several steps */
   holdScreens?: number;
   /** Room after the last line on side-by-side layouts, for a section taller than the screen */
@@ -52,7 +60,10 @@ export default function SceneStop({
   steps?: number;
   children?: React.ReactNode;
 }) {
-  const bodySurface = "max-md:-mx-3 max-md:rounded-[16px] max-md:border max-md:border-ink/10 max-md:bg-canvas/95 max-md:p-3";
+  // the body's own card where it sits over the 3D scene
+  const bodySurface = "stack:-mx-3 stack:rounded-[16px] stack:border stack:border-ink/10 stack:bg-canvas/95 stack:p-3";
+  // pinned on stacked layouts: the section is a full screen (or the whole hold) with the body at the bottom
+  const pinned = stackHold ?? hold;
 
   return (
     <section
@@ -60,31 +71,36 @@ export default function SceneStop({
       data-stop={stop}
       data-steps={steps}
       aria-labelledby={`${id}-title`}
-      className={cn("relative z-10", hold && "md:h-[calc((var(--hold-screens)+1)*100svh)]", tuck && "md:-mt-[12svh]")}
+      className={cn(
+        "relative z-10",
+        hold && (pinned ? "h-[calc((var(--hold-screens)+1)*100svh)]" : "side:h-[calc((var(--hold-screens)+1)*100svh)]"),
+        tuck && "side:-mt-[12svh]",
+      )}
       style={hold ? ({ "--hold-screens": holdScreens } as React.CSSProperties) : undefined}
     >
       <div
         className={cn(
-          "page-gutter flex items-start pt-28 md:items-center",
-          hold ? "sticky top-0 h-[100svh] md:pt-0" : cn("min-h-[100svh] pb-32 md:py-16", tail && "md:pb-[40svh]")
+          "page-gutter flex items-start pt-28 side:items-center",
+          hold ? "side:sticky side:top-0 side:h-[100svh] side:pt-0" : "side:min-h-[100svh] side:py-16",
+          !hold && tail && "side:pb-[40svh]",
+          pinned ? cn("stack:h-[100svh] stack:pb-5", hold && "stack:sticky stack:top-0") : "stack:min-h-[100svh] stack:pb-32"
         )}
       >
         <div
           data-panel
-          className={cn("w-full", wide ? "max-w-[32rem]" : "max-w-[28rem]")}
+          className={cn("w-full", wide ? "max-w-[32rem]" : "max-w-[28rem]", pinned && "stack:flex stack:h-full stack:max-w-none stack:flex-col")}
         >
           <p className="font-mono text-xs text-ink-3">{label}</p>
-          <h2 id={`${id}-title`} className="mt-3 font-display text-[clamp(3rem,6vw,5.5rem)] font-normal leading-[0.95] tracking-[-0.02em] text-ink">
+          <h2 id={`${id}-title`} className="mt-3 font-display text-[clamp(3rem,6vw,5.5rem)] font-normal leading-[0.95] tracking-[-0.02em] text-ink short:mt-2 short:text-[2.75rem]">
             {title}
           </h2>
-          <p className="mt-4 text-[17px] leading-[1.6] text-ink-2">{lede}</p>
-          {aside && <div className="mt-4">{aside}</div>}
+          <p className={cn("mt-4 text-[17px] leading-[1.6] text-ink-2 short:hidden", !stackLede && "stack:hidden")}>{lede}</p>
+          {aside && <div className="mt-4 short:hidden">{aside}</div>}
           {children && (
-            // Phones (layout under development, see SmallScreenGate): the object sits below the
-            // heading, so leave it a window and let the body scroll up over the scene on its own
-            // surface. Hold stops rendered their body a second time for phones; that copy is gone
-            // until the phone layout is built, so every panel exists once.
-            <div className={cn("mt-8", !hold && cn("max-md:mt-[48svh]", bodySurface))}>{children}</div>
+            // Stacked: the object sits below the heading. A pinned stop puts the body at the bottom of the
+            // screen (the object between), any other leaves the object a window and lets the body scroll up
+            // over the scene on its own card.
+            <div className={cn("mt-8 short:mt-4", bodySurface, pinned ? "stack:mt-auto" : "stack:mt-[48svh]")}>{children}</div>
           )}
         </div>
       </div>

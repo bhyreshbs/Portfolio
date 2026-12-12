@@ -1,6 +1,7 @@
 import gsap from "gsap";
 import { scrollRef, useScene } from "@/state/sceneStore";
 import { ensureMeasured, pathProgress, travelInto } from "@/utils/scenePath";
+import { isSideBySide } from "@/utils/layout";
 
 /*
  * Section text that behaves like the camera ("rack focus"), on side-by-side layouts.
@@ -47,7 +48,7 @@ export function setupShotText() {
     const vh = window.innerHeight;
     shots.forEach(reset);
     shots = [];
-    if (window.innerWidth < 768) return;
+    if (!isSideBySide()) return;
     const { stops } = useScene.getState();
     document.querySelectorAll<HTMLElement>("[data-stop]").forEach((section) => {
       const stop = section.dataset.stop;

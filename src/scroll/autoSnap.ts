@@ -2,6 +2,7 @@ import gsap from "gsap";
 import type Lenis from "lenis";
 import { cameraJump, useScene } from "@/state/sceneStore";
 import { ensureMeasured, travelInto } from "@/utils/scenePath";
+import { isSideBySide } from "@/utils/layout";
 
 /*
  * Auto-navigation between sections (side-by-side layouts, smooth-scroll tiers).
@@ -52,7 +53,7 @@ export function setupAutoSnap(lenis: Lenis) {
     ensureMeasured();
     zones = [];
     stepped = [];
-    if (window.innerWidth < 768) return;
+    if (!isSideBySide()) return;
     const { anchors } = useScene.getState();
     const vh = window.innerHeight;
     const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-stop]"));

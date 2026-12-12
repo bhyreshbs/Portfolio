@@ -97,7 +97,7 @@ export default function CinematicHero() {
     <section id="hero" data-stop="desk" ref={ref} className="relative mb-[-87vh] h-[180vh] w-full">
       {/* 100svh: the visible viewport on phones, excluding the browser toolbar */}
       <div className="sticky top-0 h-screen h-[100svh] w-full overflow-hidden">
-        <div className="page-gutter flex h-full items-start pt-28 md:items-center md:pt-16">
+        <div className="page-gutter flex h-full items-start pt-28 side:items-center side:pt-16">
           <div className="w-full">
             {/* Text, over the dark left side of the desk scene */}
             <div data-panel className="max-w-[36rem]">
@@ -105,7 +105,7 @@ export default function CinematicHero() {
                 AI and machine learning engineer
               </motion.p>
 
-              <h1 className="mt-3 whitespace-nowrap font-display text-[clamp(3.25rem,15vw,4.5rem)] font-normal leading-[0.95] tracking-[-0.02em] text-ink md:mt-4 md:text-[clamp(4.5rem,7.5vw,12rem)]">
+              <h1 className="mt-3 whitespace-nowrap font-display text-[clamp(3.25rem,15vw,4.5rem)] font-normal leading-[0.95] tracking-[-0.02em] text-ink side:mt-4 side:text-[clamp(4.5rem,7.5vw,12rem)]">
                 <span className="sr-only">{NAME}</span>
                 <span aria-hidden className="inline-flex">
                   {NAME.split("").map((char, i) => (
@@ -114,12 +114,12 @@ export default function CinematicHero() {
                 </span>
               </h1>
 
-              <motion.p style={lede} className="mt-5 max-w-[34rem] text-[17px] leading-[1.6] text-ink-2 md:mt-6 md:text-[19px]">
+              <motion.p style={lede} className="mt-5 max-w-[34rem] text-[17px] leading-[1.6] text-ink-2 side:mt-6 side:text-[19px]">
                 I build machine learning systems and the software around them, from fraud
                 detection graphs and offline health assistants to plain-English cloud consoles.
               </motion.p>
 
-              <motion.div style={actions} className="mt-7 flex flex-wrap items-center gap-2 md:mt-8">
+              <motion.div style={actions} className="mt-7 flex flex-wrap items-center gap-2 side:mt-8">
                 <a
                   href="#projects"
                   onClick={(e) => {

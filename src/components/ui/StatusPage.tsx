@@ -17,7 +17,6 @@ export default function StatusPage({
   primary,
   secondary,
   overlay = false,
-  headingLevel = 1,
 }: {
   label: string;
   title: string;
@@ -29,10 +28,7 @@ export default function StatusPage({
   secondary?: Action;
   /** Over the page (network error) instead of being the page (404, crash) */
   overlay?: boolean;
-  /** 2 when it shares the document with the site (the small-screen gate), so the name stays the only h1 */
-  headingLevel?: 1 | 2;
 }) {
-  const Heading = headingLevel === 2 ? "h2" : "h1";
   return (
     <main
       className={cn(
@@ -55,9 +51,9 @@ export default function StatusPage({
       <div className="page-gutter flex flex-1 items-center py-16">
         <div className="w-full max-w-[34rem]">
           <p className="font-mono text-xs text-ink-3">{label}</p>
-          <Heading className="mt-3 font-display text-[clamp(3rem,7vw,6rem)] font-normal leading-[0.95] tracking-[-0.02em] text-ink">
+          <h1 className="mt-3 font-display text-[clamp(3rem,7vw,6rem)] font-normal leading-[0.95] tracking-[-0.02em] text-ink">
             {title}
-          </Heading>
+          </h1>
           <p className="mt-5 text-[17px] leading-[1.6] text-ink-2">{text}</p>
 
           <div className="mt-8 overflow-hidden rounded-[12px] border border-[#ffffff1a] bg-[#0d0e10] font-mono text-[13px] text-[#e6e8ec]">

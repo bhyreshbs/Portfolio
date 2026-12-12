@@ -182,25 +182,6 @@ html[data-tier="lite"] :is(.backdrop-blur-md, .backdrop-blur-xl, .backdrop-blur-
   background-color: rgb(var(--bg) / 0.94) !important;
 }
 
-/*
- * Phones and tablets held upright: those layouts are under development, so the site is covered
- * by a "coming soon" page there (StatusPages SmallScreenGate) and the page behind can't scroll.
- * Same breakpoints as the layouts: side by side from 768 px wide, and wide shapes only (the 3D
- * camera's "tall" poses start below an aspect of 0.85).
- */
-.small-screen-gate {
-  display: none;
-}
-@media (max-width: 767.98px), (max-aspect-ratio: 85/100) {
-  .small-screen-gate {
-    display: block;
-  }
-  html,
-  body {
-    overflow: hidden;
-  }
-}
-
 /* Later visits show no loading screen: its prerendered copy is hidden before first paint */
 .repeat-visit .preloader {
   display: none;

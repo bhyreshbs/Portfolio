@@ -37,6 +37,15 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // The two page layouts (keep in step with src/utils/layout.ts): the section panel beside the desk on
+    // wide screens, or stacked over it on phones and upright tablets (the camera's "tall" poses)
+    ({ addVariant }: { addVariant: (name: string, query: string) => void }) => {
+      addVariant("side", "@media (min-width: 768px) and (min-aspect-ratio: 85/100)");
+      addVariant("stack", "@media (max-width: 767.98px), (max-aspect-ratio: 849/1000)");
+      // a phone held sideways: side by side, but only ~400 px tall, so panels drop what they can
+      addVariant("short", "@media (max-height: 520px)");
+    },
+  ],
 };
 export default config;

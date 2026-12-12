@@ -291,7 +291,31 @@ export function WorkPanel() {
 
   return (
     <div>
-      <ol className="relative" style={{ height: WORK_ROW * n }}>
+      {/* stacked layouts (phones, upright tablets): the current name, its place in the five, and a bar per
+          project to jump to it; the list below is for side-by-side layouts */}
+      <div className="side:hidden short:block">
+        <div className="flex items-baseline justify-between gap-4">
+          <span className="font-display text-[40px] leading-none text-ink">{p.name}</span>
+          <span className="font-mono text-xs tabular-nums text-ink-3">
+            {String(active + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
+          </span>
+        </div>
+        <div className="mt-3 flex gap-2">
+          {PROJECTS.map((proj, i) => (
+            <button
+              key={proj.id}
+              type="button"
+              aria-label={proj.name}
+              aria-current={i === active ? "true" : undefined}
+              onClick={() => scrollToHold("work", (i + 0.5) / n)}
+              className="group flex h-7 flex-1 items-center"
+            >
+              <span className={cn("h-[3px] w-full rounded-full transition-colors duration-300", i === active ? "bg-ink" : "bg-ink/15")} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <ol className="relative hidden side:block short:hidden" style={{ height: WORK_ROW * n }}>
         {/* the indicator: one bar that slides to the current row */}
         <span
           aria-hidden
@@ -330,7 +354,7 @@ export function WorkPanel() {
       </ol>
 
       {/* the current project: what it is, and where to see it */}
-      <div aria-live="polite" className="mt-6 min-h-[8.5rem] border-t border-ink/10 pt-4">
+      <div aria-live="polite" className="mt-6 min-h-[8.5rem] border-t border-ink/10 pt-4 stack:mt-1 stack:min-h-[7.5rem] stack:border-t-0 stack:pt-2">
         <motion.div key={p.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
           <p className="font-mono text-xs text-ink-3">{p.badge}</p>
           <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{p.summary}</p>

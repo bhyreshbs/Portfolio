@@ -12,6 +12,15 @@ Vite 8 (Rolldown), TypeScript 7, oxlint, Zustand 5, GSAP 3.15 with ScrollTrigger
   client, so components must render the same on the server and on the first client render.
 - Checks: `npm run lint`, `npx tsc -b`, `npm run build`, `npm run check:assets`.
 
+# Two layouts: side by side, and stacked (phones, upright tablets)
+
+`side:` (768 px wide and up, and at least 0.85 wide to high) puts each section's panel left of the desk; `stack:` (everything else:
+phones, portrait tablets) puts the heading at the top, the desk's object in the middle and the body on its own card at the bottom
+(`SceneStop` `pinned`; the camera uses the `tall` poses in `Scene.tsx`, framed for the band between heading and card). `short:` (under
+520 px tall: a phone held sideways) drops ledes and uses the compact Work picker. The variants are in `tailwind.config.ts` (restart
+Vite after changing them) and `src/utils/layout.ts` (`isSideBySide()`); scroll snapping and the rack-focus text run on side-by-side only.
+A phone pose is checked by where the object lands on screen: `lookFor()` style maths (object centre at 42 to 43% of the height).
+
 # The desk is baked in Blender (public/models/v2)
 
 The scene is eight baked GLBs, not live-lit models: `room` (walls, slat wall, shelf, sign), `floor` (floor, rug), `desk` (desk, chargers), `tech`, `items`, `stylus`, `card`, `screens`.

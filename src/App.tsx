@@ -6,7 +6,7 @@ import LiquidNav from "@/components/ui/LiquidNav";
 import CinematicHero from "@/components/hero/CinematicHero";
 import Preloader from "@/components/ui/preloader/Preloader";
 import Notices from "@/components/ui/Notices";
-import { SceneNetworkError, SmallScreenGate } from "@/components/ui/StatusPages";
+import { SceneNetworkError } from "@/components/ui/StatusPages";
 import SceneStop from "@/components/workbench/SceneStop";
 import { AboutPanel, ContactPanel, FeedbackPanel, FlipHint, SkillsHint, SkillsPanel, WorkPanel } from "@/components/workbench/panels";
 import { ABOUT, PROJECTS } from "@/lib/content";
@@ -22,7 +22,6 @@ export default function App() {
         <LiquidNav />
         <Notices />
         <SceneNetworkError />
-        <SmallScreenGate />
 
         {/* The camera path: one stop per section, each framing its object on the desk */}
         <CinematicHero />
@@ -46,6 +45,7 @@ export default function App() {
           aside={<SkillsHint />}
           wide
           hold
+          stackHold={false}
         >
           <SkillsPanel />
         </SceneStop>
@@ -55,6 +55,7 @@ export default function App() {
           label="The monitor"
           title="Work"
           lede="Five projects, from low-light image restoration to a plain-English cloud console. Each one takes the monitor in turn."
+          stackLede={false}
           wide
           hold
           holdScreens={3}
@@ -68,6 +69,7 @@ export default function App() {
           label="The tablet"
           title="Feedback"
           lede="Tell me what you think of the site, or anything else. The pen on the tablet writes it out as you type."
+          stackHold
         >
           <FeedbackPanel />
         </SceneStop>
