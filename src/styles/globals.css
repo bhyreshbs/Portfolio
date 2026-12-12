@@ -207,20 +207,43 @@ html[data-tier="lite"] :is(.backdrop-blur-md, .backdrop-blur-xl, .backdrop-blur-
  * Same breakpoint as the side: variant in tailwind.config.ts.
  */
 @media (min-width: 768px) and (min-aspect-ratio: 85/100) {
-  .light [data-panel] {
+  /* the card exists in both themes (hidden by night), so a theme change can fade it rather than pop it */
+  [data-panel] {
     position: relative;
     isolation: isolate;
   }
-  .light [data-panel]::before {
+  [data-panel]::before {
     content: "";
     position: absolute;
     inset: -2rem -2.25rem;
     z-index: -1;
     border-radius: 22px;
     border: 1px solid rgb(var(--fg) / 0.08);
-    background: rgb(var(--surface) / 0.96);
+    background: rgb(var(--surface));
     box-shadow: 0 28px 60px -34px rgb(31 27 22 / 0.45);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .light [data-panel]::before {
     opacity: var(--focus, 1);
+  }
+}
+
+/*
+ * Theme change (applyTheme in state/sceneStore.ts adds .theme-fading for --theme-fade): the panels dip out, change ink
+ * and card while hidden, and come back, so their text never passes through a colour that matches what is behind it.
+ */
+.theme-fading [data-panel] {
+  animation: theme-ink var(--theme-fade) cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes theme-ink {
+  0%,
+  100% {
+    filter: opacity(1);
+  }
+  42%,
+  58% {
+    filter: opacity(0);
   }
 }
 

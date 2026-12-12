@@ -178,10 +178,18 @@ export function applyTheme(theme: Theme, fade: number) {
   const root = document.documentElement;
   const hold = document.createElement("style");
   const props = ["color", "background-color", "border-color", "fill", "stroke", "box-shadow", "outline-color"];
+  // the panels change at the middle of the fade, while hidden (.theme-fading in globals.css); the scrim behind them fades through
+  const mid = `transition-duration:${Math.round(fade * 0.12)}ms!important;transition-delay:${Math.round(fade * 0.44)}ms!important`;
   hold.textContent = fade
-    ? `*,*::before,*::after{transition-property:${props.join(",")}!important;transition-duration:${fade}ms!important;transition-timing-function:cubic-bezier(.4,0,.2,1)!important;transition-delay:0s!important}`
+    ? `*,*::before,*::after{transition-property:${props.join(",")}!important;transition-duration:${fade}ms!important;transition-timing-function:cubic-bezier(.4,0,.2,1)!important;transition-delay:0s!important}` +
+      `[data-panel],[data-panel] *{${mid}}[data-panel]::before{transition-property:${props.join(",")},opacity!important;${mid}}` +
+      `[data-theme-scrim]{transition-property:opacity!important}`
     : "*,*::before,*::after{transition:none!important}";
   document.head.appendChild(hold);
+  if (fade) {
+    root.style.setProperty("--theme-fade", `${fade}ms`);
+    root.classList.add("theme-fading");
+  }
   root.classList.remove("dark", "light");
   root.classList.add(theme);
   root.style.colorScheme = theme;
@@ -192,7 +200,12 @@ export function applyTheme(theme: Theme, fade: number) {
   }
   useScene.setState({ theme });
   void getComputedStyle(root).opacity; // flush styles under the hold
-  if (fade) window.setTimeout(() => hold.remove(), fade + 50);
+  if (fade)
+    window.setTimeout(() => {
+      hold.remove();
+      root.classList.remove("theme-fading");
+      root.style.removeProperty("--theme-fade");
+    }, fade + 50);
   else requestAnimationFrame(() => hold.remove());
 }
 

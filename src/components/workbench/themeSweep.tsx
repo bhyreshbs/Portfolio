@@ -13,8 +13,8 @@ import { LIT, modelUrl, useBaked, type ModelName } from "./models";
  *
  * Both sets are drawn while it runs (same places, slightly different meshes: each bake decimates on its
  * own). Each fragment checks its world position against the front: the incoming set draws behind it,
- * dithered over a band, pulled a little towards the camera so it wins where the two coincide; the
- * outgoing set draws until well past the band, so there is never a hole. Material copies exist only
+ * dithered over a band, and the outgoing set draws exactly where the incoming one does not, so they never
+ * compete for a pixel (no depth offset: one would lift the baked screen glass over the live screens). Material copies exist only
  * while it runs; the incoming set's own materials take over at the end.
  *
  *   setTheme (sceneStore)  themeSweep.phase "loading": SweepIn mounts the other set (own Suspense)
@@ -49,12 +49,12 @@ varying vec3 vSweepPos;
 // sweepX: how far behind the front this fragment is, in bands (> 0: reached)
 const TEST = /* glsl */ `
   float sweepX = (uSweepFront - dot(vSweepPos - uSweepOrigin, uSweepAxis) * uSweepDir) / ${BAND.toFixed(3)};
-#ifdef SWEEP_IN
   // interleaved gradient noise: a fine, even dither that holds still on screen
   float sweepNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+#ifdef SWEEP_IN
   if (sweepX + sweepNoise - 0.5 < 0.0) discard;
 #else
-  if (sweepX > 1.6) discard;
+  if (sweepX + sweepNoise - 0.5 >= 0.0) discard;
 #endif
 `;
 const TINT = /* glsl */ `
@@ -75,11 +75,6 @@ type Role = "in" | "out";
 
 function sweepVariant(material: THREE.Material, role: Role) {
   const copy = material.clone();
-  if (role === "in") {
-    copy.polygonOffset = true;
-    copy.polygonOffsetFactor = -1;
-    copy.polygonOffsetUnits = -4;
-  }
   copy.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.defines = { ...shader.defines, [role === "in" ? "SWEEP_IN" : "SWEEP_OUT"]: "" };
