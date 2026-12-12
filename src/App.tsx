@@ -6,7 +6,7 @@ import LiquidNav from "@/components/ui/LiquidNav";
 import CinematicHero from "@/components/hero/CinematicHero";
 import Preloader from "@/components/ui/preloader/Preloader";
 import Notices from "@/components/ui/Notices";
-import { SceneNetworkError } from "@/components/ui/StatusPages";
+import { SceneNetworkError, SmallScreenGate } from "@/components/ui/StatusPages";
 import SceneStop from "@/components/workbench/SceneStop";
 import { AboutPanel, ContactPanel, FeedbackPanel, FlipHint, SkillsHint, SkillsPanel, WorkPanel } from "@/components/workbench/panels";
 import { ABOUT, PROJECTS } from "@/lib/content";
@@ -22,6 +22,7 @@ export default function App() {
         <LiquidNav />
         <Notices />
         <SceneNetworkError />
+        <SmallScreenGate />
 
         {/* The camera path: one stop per section, each framing its object on the desk */}
         <CinematicHero />

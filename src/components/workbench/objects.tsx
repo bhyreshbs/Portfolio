@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { holdProgress, pathProgress, stopIndex } from "@/utils/scenePath";
@@ -6,7 +6,8 @@ import { cameraJump, markSceneDirty, useScene } from "@/state/sceneStore";
 import { skillCommand, skillOutput, type SkillFlag } from "@/utils/skillsTerminal";
 import { handwritingScreen, terminalScreen, TERM_COLORS, type TermLine } from "./textures";
 import { MonitorPicture } from "./monitorScreen";
-import { modelUrl, useBaked, useModelTheme, useScreenGeometry } from "./models";
+import { modelUrl, useBaked, useModelTheme, useScreenGeometry, type ModelName } from "./models";
+import { SweepIn, useSweepOut, useSweeping } from "./themeSweep";
 import { CARD, STYLUS, TABLET_SCREEN, type V3 } from "./layout";
 
 /*
@@ -27,6 +28,12 @@ export function BakedDesk() {
   const desk = useBaked(modelUrl("desk", theme));
   const tech = useBaked(modelUrl("tech", theme));
   const items = useBaked(modelUrl("items", theme));
+  useSweepOut(room);
+  useSweepOut(floor);
+  useSweepOut(desk);
+  useSweepOut(tech);
+  useSweepOut(items);
+  const sweeping = useSweeping();
   return (
     <>
       <primitive object={room} />
@@ -34,9 +41,18 @@ export function BakedDesk() {
       <primitive object={desk} />
       <primitive object={tech} />
       <primitive object={items} />
+      {/* a theme change: the other set, loading on its own so the desk stays up meanwhile */}
+      {sweeping && (
+        <Suspense fallback={null}>
+          {SET.map((name) => (
+            <SweepIn key={name} name={name} />
+          ))}
+        </Suspense>
+      )}
     </>
   );
 }
+const SET: ModelName[] = ["room", "floor", "desk", "tech", "items"];
 
 // ───────────────────────────── Monitor ─────────────────────────────
 
@@ -231,6 +247,8 @@ export function TabletWithPen() {
     return h;
   }, []);
   const pen = useBaked(modelUrl("stylus", useModelTheme()));
+  useSweepOut(pen);
+  const sweeping = useSweeping();
   const penGroup = useRef<THREE.Group>(null);
   const invalidate = useThree((s) => s.invalidate);
   const mem = useRef({
@@ -377,6 +395,11 @@ export function TabletWithPen() {
       )}
       <group ref={penGroup} position={STYLUS.position} quaternion={STYLUS.quaternion}>
         <primitive object={pen} />
+        {sweeping && (
+          <Suspense fallback={null}>
+            <SweepIn name="stylus" />
+          </Suspense>
+        )}
       </group>
     </>
   );

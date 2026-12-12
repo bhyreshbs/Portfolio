@@ -14,6 +14,10 @@ Vite 8 (Rolldown), TypeScript 7, oxlint, Zustand 5, GSAP 3.15 with ScrollTrigger
 
 # Two layouts: side by side, and stacked (phones, upright tablets)
 
+The stacked layout is under development and not shown: below the `side:` breakpoint the site is covered by a coming-soon page
+(`SmallScreenGate` in `StatusPages.tsx`, `.small-screen-gate` in `globals.css`). Leave it in place until the user says phones are ready.
+
+
 `side:` (768 px wide and up, and at least 0.85 wide to high) puts each section's panel left of the desk; `stack:` (everything else:
 phones, portrait tablets) puts the heading at the top, the desk's object in the middle and the body on its own card at the bottom
 (`SceneStop` `pinned`; the camera uses the `tall` poses in `Scene.tsx`, framed for the band between heading and card). `short:` (under
@@ -29,6 +33,10 @@ The scene is eight baked GLBs, not live-lit models: `room` (walls, slat wall, sh
 Lighting is baked into WebP atlases; materials are unlit (`KHR_materials_unlit`), so there are no lights, shadows or environment
 in `Scene.tsx`. Only the three screens, the stylus and the polaroid card are separate, because they move or show live content.
 Two themes: night (`public/models/v2`) and daylight (`public/models/v2/light`, same geometry, other atlases; only the visitor's set is downloaded, `models.tsx`). The first-visit build intro plays in the dark theme only.
+By day each section panel sits on a paper card (`globals.css`, faded with the text through `--focus` from `shotText.ts`) rather than a fade over the room, so the room keeps its colours.
+Switching theme sweeps the other set in (`themeSweep.tsx`, store fields `modelTheme` and `themeSweep`): it loads beside the current one, both draw with dithered discard
+against a world-space front that leaves the window (night to day) or runs back to it (day to night), and the page colours cross-fade as it starts
+(`applyTheme` in `sceneStore.ts`). Reduced motion, or a desk not yet loaded, changes at once. The two sets are separate bakes (different meshes), so never blend their atlases on one mesh.
 
 Rebuild after changing `assets-src/blender/workbench/workbench.blend` (Blender 5.3 portable, run headless with `-b`, never inside
 the GUI for bakes; `blender.exe -b <blend> --python <script> -- <args>`):
@@ -39,7 +47,7 @@ the GUI for bakes; `blender.exe -b <blend> --python <script> -- <args>`):
    part, so move a stop and re-bake. The atlas is denoised from the linear bake, guided by albedo and normal bakes (`denoise.py`).
 2. `scripts/assets/export-layout.py -- assets-src/bake/layout.json`, then copy changed poses into `src/components/workbench/layout.ts`
    (also the `*_frame.json` files for the stylus and the card).
-   `--theme light` bakes the daylight set: `theme-light.py` holds its numbers (window light, wall colour, night lights off); card and screens are shared.
+   `--theme light` bakes the daylight set: `theme-light.py` holds its numbers (window light, wall colour, night lights off, matte overrides for dark satin finishes that would mirror the window and read grey, and the tone map: Khronos PBR Neutral, so a base colour shows as itself); card and screens are shared.
 3. `node scripts/assets/pack-models.mjs assets-src/bake/<run> [--theme light]` (WebP, Draco, unlit), then `npm run check:assets` (budgets per theme).
 4. `scripts/assets/polaroid-card.py` redraws the polaroid photo and back (needs Pillow); `scripts/assets/chargers.py` rebuilds the chargers.
 

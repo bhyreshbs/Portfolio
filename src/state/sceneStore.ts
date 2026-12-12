@@ -15,7 +15,7 @@ import type { SkillFlag } from "@/utils/skillsTerminal";
 
 /** Camera stops on the page, in order. fix.md Phase 5 adds "keyboard" and "play". */
 export type StopId = "desk" | "about" | "skills" | "work" | "feedback" | "contact";
-type Theme = "dark" | "light";
+export type Theme = "dark" | "light";
 export type BuildState = "off" | "preparing" | "ready" | "playing" | "done";
 
 interface SceneState {
@@ -39,7 +39,15 @@ interface SceneState {
    * "playing" from the moment they do, "done" after.
    */
   build: BuildState;
+  /** The page's theme (the class on <html>) */
   theme: Theme;
+  /** The baked set on the desk. Follows `theme`, at the end of the theme sweep (workbench/themeSweep.tsx) */
+  modelTheme: Theme;
+  /**
+   * A theme change on its way: the other set is loading, then compiling ("arming"), then the daylight (or
+   * dusk) crosses the room ("running"). `instant` for reduced motion: same steps, no sweep.
+   */
+  themeSweep: null | { to: Theme; phase: "loading" | "arming" | "running"; instant: boolean };
   tier: PerfTier;
   dpr: number;
   /** Flag picked in the Skills panel; the laptop terminal runs the same command */
@@ -68,6 +76,8 @@ export const useScene = create<SceneState>((set) => ({
   revealed: false,
   build: "off",
   theme: "dark",
+  modelTheme: "dark",
+  themeSweep: null,
   tier: "high",
   dpr: 1.5,
   skillFlag: "all",
@@ -125,6 +135,8 @@ const THEME_KEY = "theme";
  */
 export const LIGHT_THEME_READY = true;
 
+let sweepSerial = 0;
+
 export function setTheme(theme: Theme) {
   if (theme === "light" && !LIGHT_THEME_READY) {
     notify({
@@ -136,11 +148,40 @@ export function setTheme(theme: Theme) {
     });
     return;
   }
+  const state = useScene.getState();
+  if (state.themeSweep || theme === state.theme) return; // one change at a time
+  // no desk to sweep (still loading, or failed): the page changes now and the desk loads in its new set
+  if (!state.ready || state.sceneError) {
+    applyTheme(theme, 0);
+    useScene.setState({ modelTheme: theme });
+    return;
+  }
+  const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sweep = { to: theme, phase: "loading", instant } as const;
+  useScene.setState({ themeSweep: sweep });
+  const serial = ++sweepSerial;
+  // if the desk goes away meanwhile (lost WebGL, a failed download), change at once rather than hang
+  window.setTimeout(() => {
+    const now = useScene.getState().themeSweep;
+    if (serial !== sweepSerial || !now || now.phase === "running") return;
+    applyTheme(theme, 0);
+    useScene.setState({ modelTheme: theme, themeSweep: null });
+  }, 12000);
+}
+
+/**
+ * Puts the theme on the page: the class on <html>, the saved choice, the store. With `fade` (ms) the page's
+ * colours cross-fade (the theme sweep calls it as the daylight starts across the room); without, they change
+ * at once, transitions held off (like next-themes' disableTransitionOnChange).
+ */
+export function applyTheme(theme: Theme, fade: number) {
   const root = document.documentElement;
-  // like next-themes' disableTransitionOnChange: no colour transitions mid-switch
-  const freeze = document.createElement("style");
-  freeze.textContent = "*,*::before,*::after{transition:none!important}";
-  document.head.appendChild(freeze);
+  const hold = document.createElement("style");
+  const props = ["color", "background-color", "border-color", "fill", "stroke", "box-shadow", "outline-color"];
+  hold.textContent = fade
+    ? `*,*::before,*::after{transition-property:${props.join(",")}!important;transition-duration:${fade}ms!important;transition-timing-function:cubic-bezier(.4,0,.2,1)!important;transition-delay:0s!important}`
+    : "*,*::before,*::after{transition:none!important}";
+  document.head.appendChild(hold);
   root.classList.remove("dark", "light");
   root.classList.add(theme);
   root.style.colorScheme = theme;
@@ -150,10 +191,12 @@ export function setTheme(theme: Theme) {
     // storage blocked: the choice lasts for this page view
   }
   useScene.setState({ theme });
-  void getComputedStyle(root).opacity; // flush styles with transitions off
-  requestAnimationFrame(() => freeze.remove());
+  void getComputedStyle(root).opacity; // flush styles under the hold
+  if (fade) window.setTimeout(() => hold.remove(), fade + 50);
+  else requestAnimationFrame(() => hold.remove());
 }
 
 if (typeof document !== "undefined") {
-  useScene.setState({ theme: document.documentElement.classList.contains("light") ? "light" : "dark" });
+  const start = document.documentElement.classList.contains("light") ? "light" : "dark";
+  useScene.setState({ theme: start, modelTheme: start });
 }

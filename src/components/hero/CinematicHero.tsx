@@ -7,6 +7,7 @@ import {
   useScroll,
   useSpring,
   useTransform,
+  type MotionStyle,
   type MotionValue,
 } from "framer-motion";
 import { scrollToStop } from "@/utils/scenePath";
@@ -90,6 +91,9 @@ export default function CinematicHero() {
   const role = useReveal(t, s, [0.05, 0.4], TEXT_EXIT);
   const lede = useReveal(t, s, [0.4, 0.75], TEXT_EXIT);
   const actions = useReveal(t, s, [0.5, 0.85], TEXT_EXIT);
+  // the daylight paper card behind the text (globals.css): in with the text, out with the last letter of the name
+  const nameGone = NAME_EXIT_START + (NAME.length - 1) * LETTER_STAGGER + LETTER_SPAN;
+  const card = useTransform([t, s] as MotionValue<number>[], ([tv, sv]: number[]) => win(tv, 0, 0.4) * (1 - win(sv, NAME_EXIT_START, nameGone)));
 
 
   return (
@@ -100,7 +104,7 @@ export default function CinematicHero() {
         <div className="page-gutter flex h-full items-start pt-28 side:items-center side:pt-16">
           <div className="w-full">
             {/* Text, over the dark left side of the desk scene */}
-            <div data-panel className="max-w-[36rem]">
+            <motion.div data-panel style={{ "--focus": card } as MotionStyle} className="max-w-[36rem] side:[.light_&]:w-fit side:[.light_&]:max-w-none">
               <motion.p style={role} className="text-[15px] text-ink-2">
                 AI and machine learning engineer
               </motion.p>
@@ -139,7 +143,7 @@ export default function CinematicHero() {
                   Resume
                 </a>
               </motion.div>
-            </div>
+            </motion.div>
 
           </div>
         </div>

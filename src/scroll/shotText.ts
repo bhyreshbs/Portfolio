@@ -68,6 +68,7 @@ export function setupShotText() {
   const reset = (s: Shot) => {
     s.panel.style.transform = "";
     s.panel.style.pointerEvents = "";
+    s.panel.style.removeProperty("--focus");
     s.blocks.forEach((b) => {
       b.style.opacity = "";
       b.style.filter = "";
@@ -109,6 +110,7 @@ export function setupShotText() {
 
       s.panel.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : "";
       s.panel.style.pointerEvents = focus < 0.5 ? "none" : "";
+      s.panel.style.setProperty("--focus", focus >= 1 ? "1" : ease(focus).toFixed(3)); // the daylight card (globals.css) fades with the text
       const n = s.blocks.length;
       s.blocks.forEach((b, i) => {
         // each block runs a little behind the one above it; all are sharp at focus 1

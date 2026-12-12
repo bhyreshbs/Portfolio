@@ -9,6 +9,7 @@ import { pathProgress, stopIds, type StopId } from "@/utils/scenePath";
 import { cameraJump, markSceneDirty, renderStats, sceneVersion, scrollRef, useScene } from "@/state/sceneStore";
 import { isRepeatVisit } from "@/utils/visited";
 import { BakedDesk, LaptopScreen, MonitorScreen, Polaroid, TabletWithPen } from "./objects";
+import { ThemeSweepDriver } from "./themeSweep";
 import { Construct } from "./construct";
 import { CARD, LAPTOP_SCREEN, MONITOR_SCREEN, TABLET_SCREEN } from "./layout";
 import { isSideBySide } from "@/utils/layout";
@@ -714,6 +715,7 @@ function Objects({ build }: { build: boolean }) {
       <Polaroid />
       <ReadyGate />
       <Construct enabled={build} />
+      <ThemeSweepDriver />
     </Suspense>
   );
 }

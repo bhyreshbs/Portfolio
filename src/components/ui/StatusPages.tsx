@@ -9,6 +9,8 @@ import { CONTACT } from "@/lib/content";
  *                 for any path that doesn't exist
  *   NetworkError  over the page when the 3D desk couldn't be downloaded (Workbench)
  *   CrashPage     when the page itself hits an error it can't recover from (RootBoundary)
+ *   SmallScreenGate  over the site on phones and upright tablets, whose layouts are under
+ *                 development (shown and hidden by CSS, `.small-screen-gate` in globals.css)
  */
 
 const noSubscribe = () => () => {};
@@ -57,6 +59,25 @@ export function CrashPage({ error }: { error: unknown }) {
       primary={{ label: "Reload", onClick: () => window.location.reload() }}
       secondary={{ label: "Email me", href: CONTACT.find((c) => c.id === "email")?.href ?? "/#contact" }}
     />
+  );
+}
+
+export function SmallScreenGate() {
+  const email = CONTACT.find((c) => c.id === "email")?.href ?? "/#contact";
+  const linkedin = CONTACT.find((c) => c.id === "linkedin")?.href ?? "/#contact";
+  return (
+    <div className="small-screen-gate fixed inset-0 z-[300] overflow-y-auto">
+      <StatusPage
+        label="Coming soon"
+        headingLevel={2}
+        title="Made for bigger screens, for now"
+        text="The phone and portrait layouts are under development. Open the site on a laptop or desktop, or turn your tablet sideways."
+        command="open ./portfolio --screen small"
+        output="not supported yet: coming soon"
+        primary={{ label: "Email me", href: email }}
+        secondary={{ label: "LinkedIn", href: linkedin }}
+      />
+    </div>
   );
 }
 

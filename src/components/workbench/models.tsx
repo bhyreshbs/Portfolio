@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo } from "react";
+import { useMemo } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { useScene } from "@/state/sceneStore";
@@ -36,17 +36,17 @@ export const MODELS = {
  * /models/v2/light (same geometry, other atlases). The polaroid card (flat colour) and the screens are shared.
  */
 export type ModelName = keyof typeof MODELS;
-const LIT: ModelName[] = ["room", "floor", "desk", "tech", "items", "stylus"];
+export const LIT: ModelName[] = ["room", "floor", "desk", "tech", "items", "stylus"];
 export function modelUrl(name: ModelName, theme: "dark" | "light") {
   return theme === "light" && LIT.includes(name) ? MODELS[name].replace("/v2/", "/v2/light/") : MODELS[name];
 }
 
 /**
- * The theme the models are for. Deferred: switching theme loads the other set in the background and the
- * desk stays as it is until it has arrived (a plain read would suspend and blank the whole scene).
+ * The theme the models on the desk are for. A theme change loads the other set beside them and sweeps it in
+ * (themeSweep.tsx); this moves on at the end, when that set is already loaded, so nothing suspends.
  */
 export function useModelTheme() {
-  return useDeferredValue(useScene((s) => s.theme));
+  return useScene((s) => s.modelTheme);
 }
 
 /** A baked model, cloned so it can be placed once or more, with tone mapping off on its materials. */

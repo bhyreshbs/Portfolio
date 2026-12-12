@@ -18,7 +18,8 @@ const DOT: Record<NoticeTone, string> = {
 /**
  * Toasts in the bottom-right corner, always dark like the navbar (`theme-dark`), and the site's
  * standing notices: the connection dropping and coming back, and a browser without WebGL.
- * (No "under development" notice on arrival: the site opens clean.) (Unfinished features don't run at all: see setTheme.)
+ * (No "under development" notice on arrival: the site opens clean.) (Unfinished features don't run at all: see SmallScreenGate and
+ * setTheme.)
  */
 export default function Notices() {
   const mounted = useSyncExternalStore(noSubscribe, () => true, () => false);
