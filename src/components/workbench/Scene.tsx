@@ -699,7 +699,8 @@ function SceneRenderer({ restAA }: { restAA: boolean }) {
 
 /*
  * The scene is baked (scripts/assets/bake.py): lighting and shadows live in the textures, so there
- * are no lights, no shadow maps and no environment here; materials are unlit. Dark theme only for now.
+ * are no lights, no shadow maps and no environment here; materials are unlit. Night and daylight are two
+ * sets of atlases (models.tsx).
  */
 function Objects({ build }: { build: boolean }) {
   return (
@@ -719,6 +720,7 @@ function Objects({ build }: { build: boolean }) {
 
 export default function WorkbenchScene({
   tier,
+  light = false,
   introDelay,
 }: {
   tier: PerfTier;
@@ -729,7 +731,8 @@ export default function WorkbenchScene({
   const dpr = DPR[tier];
   // The build intro plays on the first visit of the session, on tiers that animate the camera.
   // Decided once: the frame-time monitor may lower the tier mid-intro, and that mustn't cut it off.
-  const [build] = useState(() => !still && !isRepeatVisit());
+  // (Not in the light theme: the sequence is a night room powering up, so daylight gets the plain fade.)
+  const [build] = useState(() => !still && !light && !isRepeatVisit());
 
   return (
     <Canvas
@@ -756,7 +759,7 @@ export default function WorkbenchScene({
         gl.toneMapping = THREE.NoToneMapping; // the bake already carries its tone mapping
       }}
     >
-      <color attach="background" args={["#100e0c"]} />
+      <color attach="background" args={[light ? "#e8e2d6" : "#100e0c"]} />
       <Objects build={build} />
       <Rig introDelay={introDelay} still={still} />
       <Invalidator />

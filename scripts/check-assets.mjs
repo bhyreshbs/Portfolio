@@ -49,9 +49,10 @@ const io = new NodeIO()
 
 const failures = [];
 const rows = [];
-let sceneTris = 0;
-let sceneMeshes = 0;
-let sceneMaterials = 0;
+// A visitor loads one theme at a time: the budgets are per scene. The night set is public/models/v2, the
+// daylight set public/models/v2/light, and both share the card and the screens (kept in the night folder).
+const SHARED = /[\\/](card|screens)\.glb$/;
+const scenes = { night: { tris: 0, meshes: 0, materials: 0 }, light: { tris: 0, meshes: 0, materials: 0 } };
 const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
 
 for (const file of files) {
@@ -76,9 +77,14 @@ for (const file of files) {
   const materials = r.listMaterials();
   const textures = r.listTextures().map((t) => ({ name: t.getName() || t.getURI() || "(embedded)", size: t.getSize() }));
 
-  sceneTris += tris;
-  sceneMeshes += meshNodes;
-  sceneMaterials += materials.length;
+  const inLight = /[\\/]light[\\/]/.test(file);
+  for (const [key, scene] of Object.entries(scenes)) {
+    if (key === "light" ? inLight || SHARED.test(file) : !inLight) {
+      scene.tris += tris;
+      scene.meshes += meshNodes;
+      scene.materials += materials.length;
+    }
+  }
   rows.push({ name, size: kb(bytes), meshes: meshNodes, materials: materials.length, textures: textures.length, triangles: Math.round(tris) });
 
   if (bytes > budget.maxGlbBytes) failures.push(`${name}: ${kb(bytes)} is over ${kb(budget.maxGlbBytes)}`);
@@ -94,10 +100,14 @@ for (const file of files) {
 }
 
 console.table(rows);
-console.log(`scene total: ${Math.round(sceneTris).toLocaleString("en-US")} triangles, ${sceneMeshes} meshes, ${sceneMaterials} materials`);
-if (sceneTris > budget.maxSceneTriangles) failures.push(`scene: ${Math.round(sceneTris).toLocaleString("en-US")} triangles, over ${budget.maxSceneTriangles.toLocaleString("en-US")}`);
-if (sceneMeshes > budget.maxSceneMeshes) failures.push(`scene: ${sceneMeshes} meshes, over ${budget.maxSceneMeshes}`);
-if (sceneMaterials > budget.maxSceneMaterials) failures.push(`scene: ${sceneMaterials} materials, over ${budget.maxSceneMaterials}`);
+for (const [key, scene] of Object.entries(scenes)) {
+  if (key === "light" && scene.meshes === scenes.night.meshes - 0 && !rows.some((r) => /[\\/]light[\\/]/.test(r.name))) continue; // no daylight set yet
+  const tris = Math.round(scene.tris).toLocaleString("en-US");
+  console.log(`${key} scene total: ${tris} triangles, ${scene.meshes} meshes, ${scene.materials} materials`);
+  if (scene.tris > budget.maxSceneTriangles) failures.push(`${key} scene: ${tris} triangles, over ${budget.maxSceneTriangles.toLocaleString("en-US")}`);
+  if (scene.meshes > budget.maxSceneMeshes) failures.push(`${key} scene: ${scene.meshes} meshes, over ${budget.maxSceneMeshes}`);
+  if (scene.materials > budget.maxSceneMaterials) failures.push(`${key} scene: ${scene.materials} materials, over ${budget.maxSceneMaterials}`);
+}
 
 if (failures.length) {
   console.error(`\ncheck:assets FAILED (${failures.length}):`);

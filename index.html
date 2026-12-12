@@ -111,16 +111,16 @@
       }
     </script>
 
-    <!-- Theme before first paint. The light theme is under development (the desk has no daylight
-         bake yet), so the page is always dark; an old "light" choice is cleared. -->
+    <!-- Theme before first paint: the visitor's saved choice (the toggle in the navbar), dark by default -->
     <script>
       (function () {
+        var theme = "dark";
         try {
-          if (localStorage.getItem("theme") === "light") localStorage.removeItem("theme");
+          if (localStorage.getItem("theme") === "light") theme = "light";
         } catch (e) {}
         var r = document.documentElement;
-        r.classList.add("dark");
-        r.style.colorScheme = "dark";
+        r.classList.add(theme);
+        r.style.colorScheme = theme;
         // later visits in the session show no loading screen (Preloader): hide its prerendered copy
         try {
           if (sessionStorage.getItem("hasVisited")) r.classList.add("repeat-visit");

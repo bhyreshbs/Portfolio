@@ -119,10 +119,11 @@ export const renderStats = { frames: 0 };
 const THEME_KEY = "theme";
 
 /**
- * The light theme is under development: the desk is only baked for night, so asking for it
- * shows a "coming soon" notice and changes nothing. Flip this once the daylight bake is in.
+ * Whether the light theme is live (the daylight bake is in public/models/v2/light). Set to false to hide it
+ * again: asking for it then shows a "coming soon" notice and changes nothing (index.html applies a saved
+ * light choice before first paint, so stop it there too).
  */
-export const LIGHT_THEME_READY = false;
+export const LIGHT_THEME_READY = true;
 
 export function setTheme(theme: Theme) {
   if (theme === "light" && !LIGHT_THEME_READY) {

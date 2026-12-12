@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
+import { useScene } from "@/state/sceneStore";
 
 /*
  * Loader for the baked desk (public/models/v2). Each GLB is one mesh whose lighting is baked
@@ -29,6 +30,24 @@ export const MODELS = {
   /** Monitor, laptop and tablet displays: three meshes sharing one blank material */
   screens: "/models/v2/screens.glb",
 } as const;
+
+/**
+ * The lit models (everything whose lighting is baked in) exist twice: night in /models/v2 and daylight in
+ * /models/v2/light (same geometry, other atlases). The polaroid card (flat colour) and the screens are shared.
+ */
+export type ModelName = keyof typeof MODELS;
+const LIT: ModelName[] = ["room", "floor", "desk", "tech", "items", "stylus"];
+export function modelUrl(name: ModelName, theme: "dark" | "light") {
+  return theme === "light" && LIT.includes(name) ? MODELS[name].replace("/v2/", "/v2/light/") : MODELS[name];
+}
+
+/**
+ * The theme the models are for. Deferred: switching theme loads the other set in the background and the
+ * desk stays as it is until it has arrived (a plain read would suspend and blank the whole scene).
+ */
+export function useModelTheme() {
+  return useDeferredValue(useScene((s) => s.theme));
+}
 
 /** A baked model, cloned so it can be placed once or more, with tone mapping off on its materials. */
 export function useBaked(url: string) {
@@ -60,5 +79,7 @@ export function useScreenGeometry(name: "screen_monitor" | "screen_laptop" | "sc
   }, [scene, name]);
 }
 
-// Start downloading as soon as this module loads, before the canvas mounts
-Object.values(MODELS).forEach((url) => useGLTF.preload(url));
+// Start downloading as soon as this module loads, before the canvas mounts: the visitor's theme only (index.html
+// sets the class before first paint), so nobody downloads the other set until they switch
+const startTheme = typeof document !== "undefined" && document.documentElement.classList.contains("light") ? "light" : "dark";
+(Object.keys(MODELS) as ModelName[]).forEach((name) => useGLTF.preload(modelUrl(name, startTheme)));

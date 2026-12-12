@@ -77,7 +77,7 @@ export default function App() {
           stop="contact"
           tuck
           id="contact"
-          label="The desk at night"
+          label="The desk"
           title="Contact"
           lede="Email is quickest. LinkedIn, GitHub and X work too, and the resume is one click away."
         >

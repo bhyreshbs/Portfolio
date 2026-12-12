@@ -3,6 +3,7 @@
  * Turn the raw baked GLBs from Blender (assets-src/bake/<run>/) into the site's models (public/models/v2).
  *
  *   node scripts/assets/pack-models.mjs assets-src/bake/v12
+ *   node scripts/assets/pack-models.mjs assets-src/bake/light1 --theme light   (daylight set -> public/models/v2/light)
  *
  * For each baked file:
  *   - the atlas PNG becomes WebP (EXT_texture_webp), same pixels, a fraction of the size
@@ -23,18 +24,20 @@ import draco3d from "draco3dgltf";
 
 const root = resolve(import.meta.dirname, "..", "..");
 const run = resolve(root, process.argv[2] ?? "assets-src/bake/v12");
-const outDir = resolve(root, "public", "models", "v2");
+const theme = process.argv.includes("--theme") ? process.argv[process.argv.indexOf("--theme") + 1] : "dark";
+const outDir = resolve(root, "public", "models", "v2", ...(theme === "light" ? ["light"] : []));
 mkdirSync(outDir, { recursive: true });
 
 // [raw glb, atlas png (null: no texture), output name, webp quality]
+const T = theme;
 const JOBS = [
   // the room, floor and desk each have their own atlas (one shared atlas blurred the walls and the desktop)
-  ["room_dark.glb", "room_dark_dn.png", "room.glb", 92],
-  ["floor_dark.glb", "floor_dark_dn.png", "floor.glb", 92],
-  ["desk_dark.glb", "desk_dark_dn.png", "desk.glb", 92],
-  ["tech_dark.glb", "tech_dark_dn.png", "tech.glb", 90],
-  ["items_dark.glb", "items_dark_dn.png", "items.glb", 90],
-  ["stylus_dark.glb", "stylus_dark_dn.png", "stylus.glb", 92],
+  [`room_${T}.glb`, `room_${T}_dn.png`, "room.glb", 92],
+  [`floor_${T}.glb`, `floor_${T}_dn.png`, "floor.glb", 92],
+  [`desk_${T}.glb`, `desk_${T}_dn.png`, "desk.glb", 92],
+  [`tech_${T}.glb`, `tech_${T}_dn.png`, "tech.glb", 90],
+  [`items_${T}.glb`, `items_${T}_dn.png`, "items.glb", 90],
+  [`stylus_${T}.glb`, `stylus_${T}_dn.png`, "stylus.glb", 92],
   ["card_flat.glb", "card_flat.png", "card.glb", 94],
   ["screens.glb", null, "screens.glb", 0],
 ];

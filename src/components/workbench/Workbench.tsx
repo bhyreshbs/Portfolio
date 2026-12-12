@@ -75,7 +75,9 @@ export default function Workbench() {
         )}
       </div>
       {/* Keeps panel text readable over the scene: left on wide screens, top on phones */}
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(var(--bg)/0.8)_0%,rgb(var(--bg)/0.55)_28%,rgb(var(--bg)/0.16)_40%,transparent_48%)] stack:bg-[linear-gradient(180deg,rgb(var(--bg)/0.94)_0%,rgb(var(--bg)/0.82)_30%,rgb(var(--bg)/0.45)_50%,transparent_68%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(var(--bg)/0.8)_0%,rgb(var(--bg)/0.55)_28%,rgb(var(--bg)/0.16)_40%,transparent_48%)] stack:bg-[linear-gradient(180deg,rgb(var(--bg)/0.94)_0%,rgb(var(--bg)/0.82)_30%,rgb(var(--bg)/0.45)_50%,transparent_68%)] stack:[.light_&]:bg-[linear-gradient(180deg,rgb(var(--bg)/0.93)_0%,rgb(var(--bg)/0.84)_27%,rgb(var(--bg)/0.4)_39%,transparent_49%)]" />
+      {/* Daylight: pale walls give grey text less to stand on, so the reading fade is firmer (light theme only) */}
+      <div className="absolute inset-0 hidden [.light_&]:block stack:[.light_&]:hidden bg-[linear-gradient(90deg,rgb(var(--bg)/0.6)_0%,rgb(var(--bg)/0.5)_30%,rgb(var(--bg)/0.2)_44%,transparent_54%)]" />
     </div>
   );
 }

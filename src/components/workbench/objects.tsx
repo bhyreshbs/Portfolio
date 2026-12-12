@@ -6,7 +6,7 @@ import { cameraJump, markSceneDirty, useScene } from "@/state/sceneStore";
 import { skillCommand, skillOutput, type SkillFlag } from "@/utils/skillsTerminal";
 import { handwritingScreen, terminalScreen, TERM_COLORS, type TermLine } from "./textures";
 import { MonitorPicture } from "./monitorScreen";
-import { MODELS, useBaked, useScreenGeometry } from "./models";
+import { modelUrl, useBaked, useModelTheme, useScreenGeometry } from "./models";
 import { CARD, STYLUS, TABLET_SCREEN, type V3 } from "./layout";
 
 /*
@@ -21,11 +21,12 @@ import { CARD, STYLUS, TABLET_SCREEN, type V3 } from "./layout";
 
 /** The set itself: room, floor, desk + chargers, the tech on the desk, and the loose items. */
 export function BakedDesk() {
-  const room = useBaked(MODELS.room);
-  const floor = useBaked(MODELS.floor);
-  const desk = useBaked(MODELS.desk);
-  const tech = useBaked(MODELS.tech);
-  const items = useBaked(MODELS.items);
+  const theme = useModelTheme();
+  const room = useBaked(modelUrl("room", theme));
+  const floor = useBaked(modelUrl("floor", theme));
+  const desk = useBaked(modelUrl("desk", theme));
+  const tech = useBaked(modelUrl("tech", theme));
+  const items = useBaked(modelUrl("items", theme));
   return (
     <>
       <primitive object={room} />
@@ -229,7 +230,7 @@ export function TabletWithPen() {
     flipV(h.texture);
     return h;
   }, []);
-  const pen = useBaked(MODELS.stylus);
+  const pen = useBaked(modelUrl("stylus", useModelTheme()));
   const penGroup = useRef<THREE.Group>(null);
   const invalidate = useThree((s) => s.invalidate);
   const mem = useRef({
@@ -408,7 +409,7 @@ const AXIS_Z = new THREE.Vector3(0, 0, 1);
  * photo, the paper and the notes are all in the card's texture (scripts/assets/polaroid-card.py).
  */
 export function Polaroid() {
-  const card = useBaked(MODELS.card);
+  const card = useBaked(modelUrl("card", "dark"));
   const group = useRef<THREE.Group>(null);
   const motion = useRef({ lift: 0, flip: 0 });
   const q = useMemo(

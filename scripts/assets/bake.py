@@ -87,6 +87,9 @@ LEFT_OUT = re.compile(r"Legend|Logo|Icons|Stitch|Print|Seam|Cutter|LegHole|Plate
 ns = {}
 exec(bpy.data.texts["theme_switch.py"].as_string(), ns)
 ns["set_theme"](a.theme)
+if a.theme == "light":
+    # the daylight for the room as it is now (theme_switch.py in the .blend still holds the first, pre-upgrade light theme)
+    exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme-light.py")).read(), {"__name__": "theme_light", "log": log})
 log("theme", a.theme)
 
 # ---------------------------------------------------------------- GPU
