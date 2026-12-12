@@ -6,10 +6,11 @@ import { applyTheme, markSceneDirty, themeHooks, useScene, type Theme } from "@/
 import { LIT, modelUrl, useBaked, type ModelName } from "./models";
 
 /*
- * Theme change on the desk: the new light comes in from the window. Either way a front leaves the window
- * (front left of the room, where the daylight bake's window light stands: theme-light.py WINDOW) and
- * crosses the room; behind it the other set has replaced the current one. Switching to day the surfaces it
- * has just reached are briefly sunlit; switching to night a cool moonlit edge leads and dusk falls just ahead.
+ * Theme change on the desk: daylight pours in from the window. Switching to day, a front leaves the
+ * window (front left of the room, where the daylight bake's window light stands: theme-light.py WINDOW)
+ * and crosses the room; behind it the daylight set has replaced the night one, and the surfaces it has
+ * just reached are briefly sunlit. Switching to night it runs back towards the window, dusk falling
+ * ahead of it and a cool edge on the night side.
  *
  * Both sets are drawn while it runs (same places, slightly different meshes: each bake decimates on its
  * own). Each fragment checks its world position against the front: the incoming set draws behind it,
@@ -36,6 +37,7 @@ const AXIS = new THREE.Vector3(1, -0.25, -0.55).normalize();
 
 const uniforms = {
   uSweepFront: { value: -1e6 },
+  uSweepDir: { value: 1 },
   uSweepDay: { value: 1 },
   uSweepOrigin: { value: ORIGIN },
   uSweepAxis: { value: AXIS },
@@ -44,6 +46,7 @@ const uniforms = {
 const MAIN = /void\s+main\s*\(\s*\)\s*\{/;
 const HEAD = /* glsl */ `
 uniform float uSweepFront;
+uniform float uSweepDir;
 uniform float uSweepDay;
 uniform vec3 uSweepOrigin;
 uniform vec3 uSweepAxis;
@@ -51,7 +54,7 @@ varying vec3 vSweepPos;
 `;
 // sweepX: how far behind the front this fragment is, in bands (> 0: reached)
 const TEST = /* glsl */ `
-  float sweepX = (uSweepFront - dot(vSweepPos - uSweepOrigin, uSweepAxis)) / ${BAND.toFixed(3)};
+  float sweepX = (uSweepFront - dot(vSweepPos - uSweepOrigin, uSweepAxis) * uSweepDir) / ${BAND.toFixed(3)};
   // interleaved gradient noise: a fine, even dither that holds still on screen
   float sweepNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 #ifdef SWEEP_IN
@@ -293,6 +296,7 @@ export function ThemeSweepDriver() {
       // where the front starts and stops: only what is in view counts (the rest would be dead time). Rays
       // from the camera across the screen end on the room's shell; the shell and the camera's near
       // surroundings bound what the front has to cross.
+      const dir = sweep.to === "light" ? 1 : -1; // to night it runs back towards the window
       const box = new THREE.Box3();
       outgoing.forEach((o) => box.expandByObject(o));
       const ray = new THREE.Ray();
@@ -300,7 +304,7 @@ export function ThemeSweepDriver() {
       let lo = Infinity;
       let hi = -Infinity;
       const reach = (p: THREE.Vector3) => {
-        const d = hit.copy(p).sub(ORIGIN).dot(AXIS);
+        const d = hit.copy(p).sub(ORIGIN).dot(AXIS) * dir;
         lo = Math.min(lo, d);
         hi = Math.max(hi, d);
       };
@@ -314,6 +318,7 @@ export function ThemeSweepDriver() {
         }
       r.from = lo - BAND * 0.4;
       r.to = hi + BAND * 1.7;
+      uniforms.uSweepDir.value = dir;
       uniforms.uSweepDay.value = sweep.to === "light" ? 1 : 0;
       uniforms.uSweepFront.value = r.from;
       const begin = () => {
