@@ -124,6 +124,7 @@ export function setupShotText() {
   collect();
   update();
   gsap.ticker.add(update);
+  const stopWarm = warmBlurOnce();
   const onResize = () => collect();
   window.addEventListener("resize", onResize);
   // re-measured stops (fonts, layout) move the anchors
@@ -132,9 +133,76 @@ export function setupShotText() {
   });
 
   return () => {
+    stopWarm();
     gsap.ticker.remove(update);
     window.removeEventListener("resize", onResize);
     off();
     shots.forEach(reset);
+  };
+}
+
+/*
+ * Chrome's GPU blur compiles a shader for each kernel size the first time it draws one (a blur of up to 4 px
+ * runs at full size, with a kernel of 3 px per px of blur; a larger one is scaled down first, into that range).
+ * On a first visit those compiles landed in the middle of a flight, the first time the text defocused through
+ * each size: frames of 30 to 170 ms. So once the desk is up (and any build intro is over) and the page is idle,
+ * a few nearly transparent squares are drawn with every kernel size the effect can reach, for a few frames,
+ * then taken away. The browser keeps the compiled shaders on disk, so a later visit has them already.
+ * (Measured on fresh profiles: the long frame went from about half of first visits to about one in five; the
+ * compositor's blur, a block on its own layer, was tried and is worse: it compiles more, and this cannot warm it.)
+ */
+let blurWarmed = false;
+function warmBlurOnce(): () => void {
+  if (blurWarmed || document.documentElement.dataset.tier === "lite") return () => {};
+  let idleHandle: number | undefined;
+  let raf = 0;
+  let host: HTMLDivElement | null = null;
+
+  const draw = () => {
+    if (document.documentElement.dataset.tier === "lite") return; // the tier dropped meanwhile: no blur to warm
+    blurWarmed = true;
+    host = document.createElement("div");
+    host.setAttribute("aria-hidden", "true");
+    host.style.cssText = "position:fixed;left:0;top:0;display:flex;pointer-events:none;z-index:2147483647";
+    // kernel radius k for a blur of k / 3 device px, k = 1..12; then the scaled-down passes of larger blurs
+    const dpr = window.devicePixelRatio || 1;
+    const radii = [...Array.from({ length: 12 }, (_, i) => (i + 1) / 3 / dpr), 5, 7, MAX_BLUR];
+    for (const r of radii) {
+      const square = document.createElement("div");
+      square.style.cssText = `width:12px;height:12px;background:#888;opacity:0.01;filter:blur(${r.toFixed(3)}px)`;
+      host.appendChild(square);
+    }
+    document.body.appendChild(host);
+    let frames = 0;
+    const hold = () => {
+      if (++frames < 4) raf = requestAnimationFrame(hold);
+      else host?.remove();
+    };
+    raf = requestAnimationFrame(hold);
+  };
+
+  const whenIdle = () => {
+    idleHandle =
+      typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(draw, { timeout: 4000 }) : window.setTimeout(draw, 500);
+  };
+  const settled = (s: ReturnType<typeof useScene.getState>) => s.ready && (s.build === "off" || s.build === "done");
+  let off: (() => void) | null = null;
+  if (settled(useScene.getState())) whenIdle();
+  else
+    off = useScene.subscribe((s) => {
+      if (!settled(s)) return;
+      off?.();
+      off = null;
+      whenIdle();
+    });
+
+  return () => {
+    off?.();
+    if (idleHandle !== undefined) {
+      if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleHandle);
+      else window.clearTimeout(idleHandle);
+    }
+    cancelAnimationFrame(raf);
+    host?.remove();
   };
 }
