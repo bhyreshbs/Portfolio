@@ -229,15 +229,16 @@ export default function Preloader() {
           className="relative h-[120px] w-[120px] cursor-default rounded-full outline-none focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40"
         >
           <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90" aria-hidden>
-            <circle cx="60" cy="60" r={R} fill="none" stroke="rgb(255 255 255 / 0.12)" strokeWidth="1" />
+            {/* colours from globals.css (--gate-*): white by night, ink by day */}
+            <circle cx="60" cy="60" r={R} fill="none" strokeWidth="1" style={{ stroke: "rgb(var(--gate-ink) / var(--gate-track))" }} />
             {/* load progress (a sliver until the 3D chunk starts loading), gone once the gate opens */}
             <circle
               cx="60"
               cy="60"
               r={R}
               fill="none"
-              stroke="rgb(255 255 255 / 0.4)"
               strokeWidth="1.5"
+              style={{ stroke: "rgb(var(--gate-ink) / var(--gate-load))" }}
               strokeDasharray={C}
               strokeDashoffset={C * (1 - Math.max(progress, 4) / 100)}
               className={cn("transition-[stroke-dashoffset,opacity] duration-300 ease-out", canEnter || exit ? "opacity-0" : "opacity-100")}
@@ -249,20 +250,23 @@ export default function Preloader() {
               cy="60"
               r={R}
               fill="none"
-              stroke="white"
               strokeWidth="2"
               strokeDasharray={C}
-              style={{ strokeDashoffset: C }}
+              style={{ stroke: "rgb(var(--gate-ink))", strokeDashoffset: C }}
             />
           </svg>
-          <img
-            src="/media/logo-mark.png"
-            alt=""
-            draggable={false}
+          {/* the mark (a white PNG) as a mask, filled with the gate's ink: white by night, dark by day */}
+          <span
+            aria-hidden
             className={cn(
-              "absolute inset-0 m-auto h-9 w-9 object-contain transition-opacity duration-500",
+              "absolute inset-0 m-auto h-9 w-9 transition-opacity duration-500",
               canEnter || exit ? "opacity-90" : "opacity-40",
             )}
+            style={{
+              backgroundColor: "rgb(var(--gate-ink))",
+              mask: "url(/media/logo-mark.png) center / contain no-repeat",
+              WebkitMask: "url(/media/logo-mark.png) center / contain no-repeat",
+            }}
           />
         </button>
         <div className="flex flex-col items-center gap-2 font-mono text-xs">

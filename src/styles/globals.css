@@ -254,3 +254,16 @@ html[data-tier="lite"] :is(.backdrop-blur-md, .backdrop-blur-xl, .backdrop-blur-
 .repeat-visit .preloader {
   display: none;
 }
+
+/* The loading screen's ring and logo: white by night; by day the theme's ink, a little stronger,
+   since faint ink on paper reads weaker than faint white on the dark */
+.preloader {
+  --gate-ink: 255 255 255;
+  --gate-track: 0.12;
+  --gate-load: 0.4;
+}
+.light .preloader {
+  --gate-ink: var(--fg);
+  --gate-track: 0.16;
+  --gate-load: 0.5;
+}
