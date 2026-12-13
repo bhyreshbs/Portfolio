@@ -564,6 +564,7 @@ class RestAntialiasRenderer {
   private sample = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   private sum = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   private add = quadMaterial(THREE.AdditiveBlending);
+  private copy = quadMaterial(THREE.NoBlending);
   private show = quadMaterial(THREE.NoBlending);
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -625,12 +626,14 @@ class RestAntialiasRenderer {
 
     const autoClear = gl.autoClear;
     gl.autoClear = false;
-    if (this.count === 0) {
-      gl.setRenderTarget(this.sum);
-      gl.clear();
-    }
-    this.add.uniforms.map.value = this.sample.texture;
-    this.drawQuad(this.add, this.sum);
+    // The first sample is copied into the sum, the rest are added. (It used to be a clear, then an
+    // add: but a clear uses the renderer's clear colour, which three leaves set to the scene's
+    // background, so the background colour was summed in too. With the daylight background that
+    // made the first shown average ~15% too bright, a white blink every time the camera came to
+    // rest, and the settled frame stayed a few percent too light.)
+    const into = this.count === 0 ? this.copy : this.add;
+    into.uniforms.map.value = this.sample.texture;
+    this.drawQuad(into, this.sum);
     this.count++;
     // present only once a handful of samples are averaged (the plain frame stays up until then)
     if (this.count >= REST_SHOW_FROM) {
@@ -650,6 +653,7 @@ class RestAntialiasRenderer {
     this.sample.dispose();
     this.sum.dispose();
     this.add.dispose();
+    this.copy.dispose();
     this.show.dispose();
     this.quad.geometry.dispose();
   }
