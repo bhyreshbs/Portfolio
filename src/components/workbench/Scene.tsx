@@ -501,12 +501,35 @@ function ReadyGate() {
   return null;
 }
 
-/** Publishes the asset loading progress for the preloader's bar (whole percent steps only). */
+/**
+ * Publishes the asset loading progress for the preloader's bar (whole percent steps only).
+ * drei's progress store is set by three's loading manager, which reports as soon as a loader
+ * starts: inside the render of whichever component called useLoader. So it is read by a plain
+ * subscription, and passed on in a microtask, after that render (a hook here, or a write to the
+ * scene store straight away, updated another component mid-render: React warned in dev).
+ */
 function LoadProgress() {
-  const progress = useProgress((s) => Math.floor(s.progress));
   useEffect(() => {
-    if (!useScene.getState().ready) useScene.getState().set({ progress: Math.min(progress, 99) });
-  }, [progress]);
+    let queued = false;
+    let live = true;
+    const publish = () => {
+      queued = false;
+      const s = useScene.getState();
+      if (!live) return;
+      const progress = Math.min(Math.floor(useProgress.getState().progress), 99);
+      if (!s.ready && progress !== s.progress) s.set({ progress });
+    };
+    publish();
+    const off = useProgress.subscribe(() => {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(publish);
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
   return null;
 }
 
